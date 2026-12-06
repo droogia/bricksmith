@@ -1,0 +1,7 @@
+{
+  "name": "bricksmith",
+  "private": true,
+  "description": "Tests for BrickSmith (the app itself is the single file bricksmith.html)",
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "devDependencies": { "manifold-3d": "3.5.5" }
+}

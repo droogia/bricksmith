@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrickSmith</title>
+<style>
+/* VOICE: a workshop tool, calm and exact
+   IDEA: a parts bin label + a measuring jig
+   PICTURE: the live 3D part, large, on a stud grid
+   COLOUR/TYPE: warm grey bench, ink text, brick red accent; system UI type
+   LAYOUT: control column left, viewport fills the rest; stacks on narrow screens */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#1d1e20);--panel:light-dark(#f8f7f4,#26282b);--ink:light-dark(#1b1b1b,#ececec);--mute:light-dark(#5d5d5a,#a3a3a0);--line:light-dark(#d4d2cc,#3a3c40);--acc:#c8191c;--accInk:#fff;--field:light-dark(#fff,#1b1c1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{display:grid;grid-template-columns:420px minmax(0,1fr);height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:18px 20px 28px}
+h1{font-size:26px;line-height:1.1;margin:0 0 2px;letter-spacing:-.01em}
+h1 b{color:var(--acc)}
+.sub{color:var(--mute);font-size:15px;margin:0 0 14px}
+h2{font-size:17px;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-weight:400;color:var(--mute);font-size:14px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.types button,.chips button,.btn{font:inherit;font-size:15px;min-height:42px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;cursor:pointer;padding:6px 8px}
+.types button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;font-size:14px;padding:4px 10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:10px;margin:7px 0}
+.row label{font-size:15px}
+.row label small{display:block;color:var(--mute);font-size:13px;line-height:1.25}
+.num{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--field)}
+.num button{border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer;min-height:40px}
+.num button:hover{background:var(--line)}
+.num input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;text-align:center;width:100%;font-variant-numeric:tabular-nums}
+select{font:inherit;font-size:15px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);padding:0 8px;width:100%}
+.check{display:flex;gap:10px;align-items:center;margin:9px 0;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+details{border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin-top:16px;background:var(--field)}
+summary{cursor:pointer;font-weight:600;padding:8px 0;font-size:16px}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+.exp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn.primary{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600;min-height:48px;font-size:16px}
+input[type=text]{font:inherit;font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;width:100%}
+input[type=color]{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:3px}
+main{position:relative;overflow:hidden}
+#view{position:absolute;inset:0}
+#view canvas{display:block}
+.hud{position:absolute;left:16px;top:14px;right:16px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;flex-wrap:wrap}
+.hud>*{pointer-events:auto}
+.title{font-size:30px;font-weight:700;line-height:1.05;text-shadow:0 1px 0 var(--bg)}
+.title small{display:block;font-size:16px;font-weight:400;color:var(--mute);margin-top:4px}
+.views{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
+.ver{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+#fit h3{font-size:15px;margin:16px 0 4px;color:var(--mute)}
+.plist{margin:10px 0 0;padding-left:22px;font-size:14px;color:var(--mute);columns:2}
+[hidden]{display:none!important}
+.types button{line-height:1.2}
+.mode{display:inline-flex;gap:0;margin-right:8px}.mode button{border-radius:0}.mode button:first-child{border-radius:8px 0 0 8px}.mode button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.views button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.views button{font:inherit;font-size:14px;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+.stats{position:absolute;left:16px;bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;display:grid;grid-template-columns:auto auto;gap:2px 16px;font-variant-numeric:tabular-nums}
+.stats dt{color:var(--mute)}.stats dd{margin:0;text-align:right;white-space:nowrap}
+#status{position:absolute;right:16px;bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;max-width:min(460px,60%)}
+#status.err{border-color:var(--acc);color:var(--acc)}
+@media(max-width:860px){body{overflow:auto}.app{grid-template-columns:1fr;height:auto}main{height:70vh;order:-1}aside{border-right:0}}
+</style>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"
+}}
+</script>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Brick<b>Smith</b></h1>
+  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.2</span></p>
+
+  <h2>Part</h2>
+  <div class="types" id="types">
+    <button data-t="brick">Brick / plate</button>
+    <button data-t="tile">Tile</button>
+    <button data-t="round">Round</button>
+    <button data-t="slope">Slope</button>
+    <button data-t="invslope">Inverted slope</button>
+    <button data-t="bracket">Bracket</button>
+    <button data-t="ebrick">Engineering brick</button>
+    <button data-t="ebeam">Engineering beam</button>
+    <button data-t="eaxle">Engineering axle</button>
+    <button data-t="epin">Engineering pin</button>
+    <button data-t="minipeople">Minipeople</button>
+    <button data-t="fittest">Fit test kit</button>
+  </div>
+
+  <h2>Quick picks</h2>
+  <div class="chips" id="picks"></div>
+
+  <h2 id="sizeHead">Size <small>1 stud = 8 mm, 1 plate = 3.2 mm</small></h2>
+  <div id="params"></div>
+  <p class="note" id="typeNote"></p>
+
+  <details id="fitBox">
+    <summary>Fit &amp; tolerances</summary>
+    <p class="note">Defaults are the nominal dimensions of the common commercial bricks. Printers usually need small tweaks: print a <b>Fit test kit</b>, try each piece on real bricks, then copy the best value here.</p>
+    <div class="chips" style="margin:8px 0 4px">
+      <button id="fitExact">Nominal dimensions</button>
+      <button id="fitFdm">FDM starting point</button>
+    </div>
+    <div id="fit"></div>
+  </details>
+
+  <h2>Export</h2>
+  <div class="row"><label for="copies">Copies<small>of the whole set, arranged on the bed</small></label><div class="num" data-num="copies"></div></div>
+  <div class="row"><label for="color">Main colour<small>preview only</small></label><input type="color" id="color"></div>
+  <div class="row" id="color2Row"><label for="color2">Head &amp; hands colour<small>preview only</small></label><input type="color" id="color2"></div>
+  <div class="row" style="grid-template-columns:1fr"><input type="text" id="fname" aria-label="File name" spellcheck="false"></div>
+  <div class="exp">
+    <button class="btn primary" id="dlStl">Download STL</button>
+    <button class="btn primary" id="dl3mf">Download 3MF</button>
+  </div>
+  <p class="note">Parts are exported in millimetres, already turned to their best printing orientation, as closed manifold solids. In 3MF every part is a separate object.</p>
+  <ol class="plist" id="plist"></ol>
+</aside>
+
+<main>
+  <div id="view"></div>
+  <div class="hud">
+    <div class="title" id="ptitle">Loading…<small id="psub">Fetching the geometry engine</small></div>
+    <div class="views">
+      <span class="mode" id="modeBox"><button data-m="assembled">Assembled</button><button data-m="print">Print layout</button></span>
+      <button data-v="iso">3D</button><button data-v="top">Top</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="bottom">Bottom</button><button id="edgesBtn">Edges</button>
+    </div>
+  </div>
+  <dl class="stats" id="stats"></dl>
+  <div id="status">Loading three.js and manifold-3d…</div>
+</main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import Module from 'manifold';
+
+// ==GEOMETRY START==
+// BrickSmith geometry. Units: mm. X = width, Y = length (forward), Z = up.
+// buildParts(wasm, params) -> [{ name, m: Manifold (assembled position), rot: [rx,ry,rz] for printing, tint }]
+const PITCH = 8.0, PLATE = 3.2;
+
+const DEFAULT_FIT = {
+  clearance: 0.1,                 // removed from each outer face
+  studD: 4.8, studH: 1.8, hollowStudD: 3.0,
+  tubeOD: 6.51, tubeID: 4.8, postD: 3.2,
+  wall: 1.2, top: 1.0,
+  studSocketD: 4.8,               // round 1x1 underside and minipeople feet
+  holeD: 4.8, cbD: 6.2, cbDepth: 0.8,   // engineering pin hole + counterbore
+  pinD: 4.8, pinLip: 0.15,        // engineering pin shaft and snap lip
+  axleArm: 1.8, axleLen: 4.8,     // axle cross
+  axleHoleAdj: 0.1,               // extra size for cross-shaped holes
+  jointD: 3.2, bodyPegD: 4.0, wristD: 2.4, gripD: 3.2, jointClear: 0.15,  // minipeople
+  chamfer: 0,                     // bottom outer edge chamfer (elephant foot)
+  segments: 48,
+};
+
+const MP_TORSO = {  // width, height, depth
+  standard: [15.6, 12.8, 7.6], broad: [17.6, 12.8, 8.4], slim: [13.6, 12.8, 7.0], child: [13.6, 9.6, 7.0],
+};
+const MP_LEG_AXIS = { standard: 11.2, short: 6.4, robe: 11.2 };
+
+function buildParts(W, p) {
+  const { Manifold, CrossSection } = W;
+  const f = Object.assign({}, DEFAULT_FIT, p.fit || {});
+  W.setCircularSegments(Math.max(12, Math.round(f.segments)));
+  const trash = new Set();
+  const T = m => (trash.add(m), m);
+  const cube = (x0, y0, z0, x1, y1, z1) => T(Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]));
+  const cylZ = (x, y, z0, z1, d, d2) => T(Manifold.cylinder(z1 - z0, d / 2, (d2 ?? d) / 2, 0).translate([x, y, z0]));
+  const cylY = (x, z, y0, y1, d) => T(Manifold.cylinder(y1 - y0, d / 2, d / 2, 0).rotate([-90, 0, 0]).translate([x, y0, z]));
+  const cylX = (y, z, x0, x1, d, d2) => T(Manifold.cylinder(x1 - x0, d / 2, (d2 ?? d) / 2, 0).rotate([0, 90, 0]).translate([x0, y, z]));
+  const sphere = (x, y, z, r) => T(Manifold.sphere(r).translate([x, y, z]));
+  const hull = a => T(Manifold.hull(a));
+  const U = arr => { arr = arr.filter(Boolean); return arr.length === 1 ? arr[0] : T(Manifold.union(arr)); };
+  const crossCS = (len, arm) => T(CrossSection.union([
+    T(CrossSection.square([len, arm], true)), T(CrossSection.square([arm, len], true))]));
+  const c = f.clearance;
+  const out = [];
+  const add = (name, m, rot, tint) => out.push({ name, m, rot: rot || null, tint: tint || 'main' });
+
+  // chamfered outer box (chamfer only on the bottom edge)
+  const outerBox = (x0, y0, x1, y1, h) => {
+    const ch = Math.min(f.chamfer, h / 2, (x1 - x0) / 4);
+    if (ch <= 0.001) return cube(x0, y0, 0, x1, y1, h);
+    const pts = [];
+    for (const [x, y] of [[x0 + ch, y0 + ch], [x1 - ch, y0 + ch], [x1 - ch, y1 - ch], [x0 + ch, y1 - ch]]) pts.push([x, y, 0]);
+    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { pts.push([x, y, ch]); pts.push([x, y, h]); }
+    return hull(pts);
+  };
+  const stud = (x, y, z) => {
+    let s = cylZ(x, y, z - 0.01, z + f.studH, f.studD);
+    if (p.hollowStuds) s = T(s.subtract(cylZ(x, y, z + 0.2, z + f.studH + 1, f.hollowStudD)));
+    return s;
+  };
+  const studs = (Wn, Ln, z, keep) => {
+    const a = [];
+    for (let i = 0; i < Wn; i++) for (let j = 0; j < Ln; j++) if (!keep || keep(i, j)) a.push(stud(PITCH * i + 4, PITCH * j + 4, z));
+    return a;
+  };
+  // underside: tubes for >=2x2, posts for 1xN
+  const supports = (Wn, Ln, zTop) => {
+    const a = [];
+    if (Wn >= 2 && Ln >= 2) {
+      for (let i = 1; i < Wn; i++) for (let j = 1; j < Ln; j++)
+        a.push(T(cylZ(PITCH * i, PITCH * j, 0, zTop + 0.01, f.tubeOD).subtract(cylZ(PITCH * i, PITCH * j, -1, zTop - 0.01, f.tubeID))));
+    } else if (Wn === 1 && Ln > 1) {
+      for (let j = 1; j < Ln; j++) a.push(cylZ(4, PITCH * j, 0, zTop + 0.01, f.postD));
+    } else if (Ln === 1 && Wn > 1) {
+      for (let i = 1; i < Wn; i++) a.push(cylZ(PITCH * i, 4, 0, zTop + 0.01, f.postD));
+    }
+    return a;
+  };
+  // region below a slope plane running along Y; flat at z=zTop for y>=yTop
+  const slopeSpace = (Wn, yFront, zFront, yTop, zTop, drop) => {
+    const k = (zTop - zFront) / (yTop - yFront), big = 200;
+    const zAt = y => zFront + k * (y - yFront) - drop;
+    const cs = T(new CrossSection([[[-big, -big], [big, -big], [big, zTop + big], [yTop, zTop + big], [yTop, zTop - drop], [-big, zAt(-big)]]]));
+    return T(T(Manifold.extrude(cs, PITCH * Wn + 40)).rotate([90, 0, 90]).translate([-20, 0, 0]));
+  };
+  // hollow brick body; clip0/clipT optional half-spaces for slopes
+  const brickBody = (Wn, Ln, H, studKeep, noStuds, clip0, clipT) => {
+    const X1 = PITCH * Wn - c, Y1 = PITCH * Ln - c, cavTop = H - f.top;
+    let outer = outerBox(c, c, X1, Y1, H);
+    let cav = cube(c + f.wall, c + f.wall, -1, X1 - f.wall, Y1 - f.wall, cavTop);
+    let sup = supports(Wn, Ln, cavTop);
+    if (clip0) { outer = T(outer.intersect(clip0)); cav = T(cav.intersect(clipT)); if (sup.length) sup = [T(U(sup).intersect(clip0))]; }
+    return U([T(outer.subtract(cav)), ...sup, ...(noStuds ? [] : studs(Wn, Ln, H, studKeep))]);
+  };
+  const notches = (n, x0, dx, y0, y1, z0, z1) => { const a = []; for (let k = 0; k < n; k++) a.push(cube(x0 + dx * k, y0, z0, x0 + dx * k + 0.6, y1, z1)); return U(a); };
+
+  const Wn = Math.max(1, p.w | 0), Ln = Math.max(1, p.l | 0), hp = Math.max(1, p.hp | 0), H = PLATE * hp;
+
+  switch (p.type) {
+    case 'brick': add('Brick', brickBody(Wn, Ln, H)); break;
+    case 'tile': add('Tile', brickBody(Wn, Ln, H, null, true)); break;
+
+    case 'slope': case 'invslope': {
+      const rows = Math.min(Ln - 1, Math.max(1, p.slopeTop | 0));
+      const lip = Math.min(H - 0.5, Math.max(0.4, +p.slopeLip));
+      const yTop = PITCH * (Ln - rows), ang = Math.atan2(H - lip, yTop - c);
+      let h0 = slopeSpace(Wn, c, lip, yTop, H, 0), hT = slopeSpace(Wn, c, lip, yTop, H, f.wall / Math.cos(ang));
+      if (p.type === 'slope') add('Slope', brickBody(Wn, Ln, H, (i, j) => j >= Ln - rows, false, h0, hT));
+      else {
+        h0 = T(T(h0.mirror([0, 0, 1])).translate([0, 0, H])); hT = T(T(hT.mirror([0, 0, 1])).translate([0, 0, H]));
+        add('Inverted slope', brickBody(Wn, Ln, H, null, false, h0, hT));
+      }
+      break;
+    }
+
+    case 'round': {
+      const D = p.roundSize === 2 ? 2 : 1, R = PITCH * D / 2 - c, cx = PITCH * D / 2, cavTop = H - f.top;
+      let body;
+      if (D === 1) body = T(cylZ(cx, cx, 0, H, 2 * R).subtract(cylZ(cx, cx, -1, cavTop, f.studSocketD)));
+      else body = U([T(cylZ(cx, cx, 0, H, 2 * R).subtract(cylZ(cx, cx, -1, cavTop, 2 * (R - f.wall)))),
+        T(cylZ(cx, cx, 0, cavTop + 0.01, f.tubeOD).subtract(cylZ(cx, cx, -1, cavTop - 0.01, f.tubeID)))]);
+      if (!p.roundSmooth) {
+        let st = U(studs(D, D, H));
+        if (D === 2) st = T(st.intersect(cylZ(cx, cx, 0, H + 5, 2 * R)));
+        body = U([body, st]);
+      }
+      add('Round ' + (p.roundSmooth ? 'tile' : 'brick'), body);
+      break;
+    }
+
+    case 'bracket': { // plate W x 1 with an upright plate in front, studs facing forward (-Y)
+      const rows = Math.max(1, p.bracketRows | 0), Hv = PITCH * rows - 0.2, y0 = c - PLATE;
+      const base = brickBody(Wn, 1, PLATE);
+      const up = cube(c, y0, 0, PITCH * Wn - c, c + 0.01, Hv);
+      const st = [];
+      for (let i = 0; i < Wn; i++) for (let k = 0; k < rows; k++) st.push(cylY(PITCH * i + 4, PITCH * k + 4, y0 - f.studH, y0 + 0.01, f.studD));
+      add('Bracket', U([base, up, ...st]));
+      break;
+    }
+
+    case 'ebrick': { // engineering brick 1 x N, pin holes through the width
+      const N = Ln, X1 = PITCH * N - c, Y1 = PITCH - c, hz = 5.8, Hb = PLATE * 3;
+      const between = p.techHoles !== 'under' && N > 1;
+      const hx = [];
+      if (between) for (let i = 1; i < N; i++) hx.push(PITCH * i); else for (let i = 0; i < N; i++) hx.push(PITCH * i + 4);
+      const outer = outerBox(c, c, X1, Y1, Hb);
+      const cav = cube(c + f.wall, c + f.wall, -1, X1 - f.wall, Y1 - f.wall, Hb - f.top);
+      const rings = hx.map(x => cylY(x, hz, c, Y1, f.cbD + 1.6));
+      const posts = between ? hx.map(x => cylZ(x, 4, 0, hz, f.postD)) : [];
+      const body = U([T(outer.subtract(cav)), T(U(rings).intersect(outer)), ...posts, ...studs(N, 1, Hb)]);
+      const holes = [];
+      for (const x of hx) holes.push(cylY(x, hz, -1, Y1 + 1, f.holeD), cylY(x, hz, -1, c + f.cbDepth, f.cbD), cylY(x, hz, Y1 - f.cbDepth, Y1 + 1, f.cbD));
+      add('Engineering brick', T(body.subtract(U(holes))));
+      break;
+    }
+
+    case 'ebeam': { // studless beam lying flat, holes vertical
+      const N = Math.max(1, p.beamLen | 0), th = p.beamThin ? 3.6 : 7.2, wd = 7.2;
+      const b2 = T(CrossSection.hull([T(CrossSection.circle(wd / 2)), T(CrossSection.circle(wd / 2).translate([PITCH * (N - 1), 0]))]));
+      const body = T(Manifold.extrude(b2, th));
+      const holes = [];
+      for (let i = 0; i < N; i++) {
+        const x = PITCH * i;
+        if (p.beamAxleEnds && (i === 0 || i === N - 1)) {
+          const a = f.axleHoleAdj;
+          holes.push(T(T(Manifold.extrude(crossCS(f.axleLen + a, f.axleArm + a), th + 2)).translate([x, 0, -1])));
+        } else {
+          holes.push(cylZ(x, 0, -1, th + 1, f.holeD));
+          if (!p.beamThin) holes.push(cylZ(x, 0, -1, f.cbDepth, f.cbD), cylZ(x, 0, th - f.cbDepth, th + 1, f.cbD));
+        }
+      }
+      add('Engineering beam', T(body.subtract(U(holes))));
+      break;
+    }
+
+    case 'eaxle': { // lies along X, one arm flat on the bed
+      const len = PITCH * Math.max(1, p.axleLenStuds | 0) - 0.2;
+      add('Engineering axle', T(T(T(Manifold.extrude(crossCS(f.axleLen, f.axleArm), len)).rotate([0, 90, 0])).translate([0, 0, f.axleLen / 2])));
+      break;
+    }
+
+    case 'epin': { // friction pin along X, flattened top and bottom for printing on its side
+      const long = p.pinKind === 'long', axleEnd = p.pinKind === 'axle';
+      const L = long ? 3 * PITCH - 0.2 : 2 * PITCH - 0.2, cx = PITCH - 0.1;   // collar centre
+      const rs = f.pinD / 2, a = [];
+      a.push(cylX(0, 0, 0, axleEnd ? cx : L, f.pinD));
+      a.push(cylX(0, 0, cx - 0.8, cx + 0.8, 6.0));
+      const lip = (xTip, dir) => { // snap lip near a tip, ramped towards the tip
+        const x0 = dir > 0 ? xTip - 1.6 : xTip, x1 = dir > 0 ? xTip : xTip + 1.6;
+        return dir > 0 ? cylX(0, 0, x0, x1, 2 * (rs + f.pinLip), 2 * (rs - 0.15)) : cylX(0, 0, x0, x1, 2 * (rs - 0.15), 2 * (rs + f.pinLip));
+      };
+      a.push(lip(0, -1));
+      if (!axleEnd) a.push(lip(L, 1));
+      let pin = U(a);
+      if (axleEnd) {
+        pin = U([T(pin.subtract(cube(cx + 0.8, -5, -5, L + 1, 5, 5))),
+          T(T(T(Manifold.extrude(crossCS(f.axleLen, f.axleArm), L - cx - 0.8)).rotate([0, 90, 0])).translate([cx + 0.8, 0, 0]))]);
+      }
+      const cuts = [cylX(0, 0, -1, axleEnd ? cx - 1.0 : L + 1, 3.0), cube(-1, -0.5, -5, 5.0, 0.5, 5)];
+      if (!axleEnd) cuts.push(cube(L - 5.0, -0.5, -5, L + 1, 0.5, 5));
+      pin = T(pin.subtract(U(cuts)));
+      const flat = rs - 0.35;
+      pin = T(pin.intersect(cube(-1, -5, -flat, L + 1, 5, flat)));
+      add('Engineering pin', pin);
+      break;
+    }
+
+    case 'minipeople': buildMinipeople(); break;
+
+    case 'fittest': {
+      const n = Math.min(6, Math.max(2, p.ftCount | 0)), what = p.ftWhat || 'tube';
+      const base = { tube: f.tubeOD, stud: f.studD, socket: f.studSocketD, hole: f.holeD, axlehole: f.axleHoleAdj }[what];
+      const start = p.ftStart > 0 || what === 'axlehole' ? +p.ftStart : base, step = +p.ftStep;
+      for (let k = 0; k < n; k++) {
+        const v = +(start + step * k).toFixed(3);
+        const sub = { ...f }; let m, label;
+        if (what === 'tube' || what === 'stud') {
+          sub[what === 'tube' ? 'tubeOD' : 'studD'] = v;
+          m = buildParts(W, { type: 'brick', w: 2, l: 2, hp: 1, fit: sub })[0].m;
+          m = T(m).subtract(notches(k + 1, 2, 1.4, -0.1, 0.6, -1, PLATE + 1));
+          label = (what === 'tube' ? 'Tube Ø' : 'Stud Ø') + v.toFixed(2);
+        } else if (what === 'socket') {
+          m = T(cube(c, c, 0, PITCH - c, PITCH - c, PLATE + 1.0).subtract(cylZ(4, 4, -1, 2.4, v)));
+          m = T(m.subtract(notches(k + 1, 0.9, 1.1, -0.1, 0.6, -1, 10)));
+          label = 'Socket Ø' + v.toFixed(2);
+        } else {
+          sub[what === 'hole' ? 'holeD' : 'axleHoleAdj'] = v;
+          m = buildParts(W, { type: 'ebeam', beamLen: 2, beamAxleEnds: what === 'axlehole', fit: sub })[0].m;
+          m = T(m).subtract(notches(k + 1, 0.6, 1.2, -3.7, -3.1, -1, 10));
+          label = what === 'hole' ? 'Pin hole Ø' + v.toFixed(2) : 'Axle hole +' + v.toFixed(2);
+        }
+        add(`${label} mm · ${k + 1} notch${k ? 'es' : ''}`, T(m).translate([k * 22, 0, 0]));
+      }
+      break;
+    }
+    default: throw new Error('Unknown part type ' + p.type);
+  }
+
+  function buildMinipeople() {
+    const tq = MP_TORSO[p.mpTorso] || MP_TORSO.standard, [Wb, Ht, Dt] = tq, r = Dt / 2;
+    const legs = p.mpLegs || 'standard', A = MP_LEG_AXIS[legs] || 11.2;
+    const jc = f.jointClear, jd = f.jointD, pegD = f.bodyPegD;
+    const zT = A + 5.2;                         // torso base height
+    const want = k => !p.mpPart || p.mpPart === 'all' || p.mpPart === k;
+
+    // legs + hips, or robe
+    if (legs === 'robe') {
+      if (want('legs')) {
+        const rr = 1.6, pts = [];
+        for (const [w, d, z0, z1] of [[15.6, 9.0, 0, 1.0], [14.0, 6.8, zT - 1.0, zT]])
+          for (const sx of [-1, 1]) for (const sy of [-1, 1]) pts.push(cylZ(sx * (w / 2 - rr), sy * (d / 2 - rr), z0, z1, 2 * rr));
+        let robe = U([hull(pts), cylZ(0, 0, zT - 0.01, zT + 3.0, pegD)]);
+        robe = T(robe.subtract(U([cylZ(-4, 0.2, -1, 2.0, f.studSocketD), cylZ(4, 0.2, -1, 2.0, f.studSocketD)])));
+        add('Robe', robe, null, 'dark');
+      }
+    } else {
+      if (want('legs')) {
+        const cx = 4.0, ank = sphere(cx, 0.2, 3.6, 2.8);
+        const boot = [];
+        for (const sx of [-1, 1]) for (const yy of [-2.6, 3.0]) boot.push(cylZ(cx + sx * 1.9, yy, 0, 2.6, 2.4));
+        boot.push(ank);
+        let leg = U([hull([sphere(cx, 0, A, 3.2), ank]), hull(boot)]);
+        leg = T(leg.subtract(U([cylX(0, A, -1, 9, jd + jc), cylZ(cx, 0.2, -1, 2.0, f.studSocketD)])));
+        add('Right leg', leg, null, 'dark');
+        add('Left leg', T(leg.mirror([1, 0, 0])), null, 'dark');
+      }
+      if (want('hips')) {
+        const pin = cylX(0, A, -7.2, 7.2, jd);
+        const hips = U([pin, cube(-0.55, -3.2, A, 0.55, 3.2, A + 3.7), cube(-7.2, -3.2, A + 3.6, 7.2, 3.2, A + 5.2), cylZ(0, 0, A + 5.19, A + 8.2, pegD)]);
+        add('Hips', hips, [0, 90, 0], 'dark');
+      }
+    }
+
+    // torso
+    const shZ = zT + Ht - r;
+    if (want('torso')) {
+      const rc = 1.6, pts = [];
+      for (const sx of [-1, 1]) {
+        pts.push(sphere(sx * (Wb / 2 - r), 0, Ht - r, r));
+        for (const sy of [-1, 1]) pts.push(cylZ(sx * (Wb / 2 - rc), sy * (Dt / 2 - rc), 0, 1.0, 2 * rc));
+      }
+      let torso = U([hull(pts), cylZ(0, 0, Ht - 0.8, Ht + 2.6, pegD)]);
+      torso = T(torso.subtract(U([cylZ(0, 0, -1, 3.3, pegD + jc),
+        cylX(0, Ht - r, Wb / 2 - 3.6, Wb / 2 + 1, jd + jc), cylX(0, Ht - r, -Wb / 2 - 1, -Wb / 2 + 3.6, jd + jc)])));
+      add('Torso', T(torso.translate([0, 0, zT])));
+    }
+
+    // arms: local frame, shoulder at origin, inner face at x=-2
+    const armX = Wb / 2 + 0.2 + 2.0;
+    if (want('arms')) {
+      let arm = T(hull([sphere(0, 0, 0, 3.0), sphere(0, 0, -9.0, 2.6)]).intersect(cube(-2.0, -10, -15, 2.0, 15, 10)));
+      arm = U([arm, cylX(0, 0, -5.4, -1.8, jd)]);
+      arm = T(arm.subtract(cylZ(0, 0, -12, -8.6, f.wristD + jc)));
+      const right = T(arm.translate([armX, 0, shZ]));
+      add('Right arm', right, [0, 90, 0]);
+      add('Left arm', T(right.mirror([1, 0, 0])), [0, -90, 0]);
+    }
+    if (want('hands')) {
+      const pts = [];
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) pts.push(sphere(sx * 1.3, sy * 1.3, sz * 1.3, 1.5));
+      let hand = U([hull(pts), cylZ(0, 0, 2.0, 5.6, f.wristD)]);
+      hand = T(hand.subtract(cylY(0, 0, -5, 5, f.gripD)));
+      const right = T(hand.translate([armX, 0, shZ - 14.6]));
+      add('Right hand', right, null, 'skin');
+      add('Left hand', T(right.mirror([1, 0, 0])), null, 'skin');
+    }
+
+    // head
+    if (want('head')) {
+      let shape, top;
+      switch (p.mpHead) {
+        case 'egg': shape = T(Manifold.sphere(4.6).scale([1, 0.92, 1.3]).translate([0, 0, 6.58])); top = 12.56; break;
+        case 'block': {
+          const pts = [];
+          for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const z of [2.4, 8.6]) pts.push(sphere(sx * 3.2, sy * 2.6, z, 1.8));
+          shape = hull(pts); top = 10.4; break;
+        }
+        case 'wide': shape = T(Manifold.sphere(5.0).scale([1.18, 0.92, 0.88]).translate([0, 0, 5.0])); top = 9.4; break;
+        default: shape = T(Manifold.sphere(5.0).scale([1, 0.92, 1]).translate([0, 0, 5.6])); top = 10.6;
+      }
+      let head = T(U([shape, cylZ(0, 0, 0, 1.4, 6.4)]).intersect(cube(-10, -10, 0, 10, 10, 20)));
+      if (p.mpHeadTop !== 'none') {
+        let s = cylZ(0, 0, top - 1.0, top + f.studH, f.studD);
+        if (p.mpHeadTop === 'hollow') s = T(s.subtract(cylZ(0, 0, top + 0.2, top + f.studH + 1, f.hollowStudD)));
+        head = U([head, s]);
+      }
+      head = T(head.subtract(cylZ(0, 0, -1, 3.3, pegD + jc)));
+      add('Head', T(head.translate([0, 0, zT + Ht])), null, 'skin');
+    }
+  }
+
+  // keep results, free temporaries
+  for (const o of out) { const old = o.m; o.m = old.translate([0, 0, 0]); trash.add(old); }
+  for (const m of trash) { try { m.delete(); } catch (e) {} }
+  return out;
+}
+// ==GEOMETRY END==
+
+// ---------- parameters ----------
+const SEL = (k, label, opts, forT, num) => ({ k, label, type: 'select', opts, for: forT, num });
+const PARAMS = [
+  { k: 'w', label: 'Width', hint: 'studs', min: 1, max: 32, step: 1, for: 'brick tile slope invslope bracket' },
+  { k: 'l', label: 'Length', hint: 'studs', min: 1, max: 32, step: 1, for: 'brick tile slope invslope ebrick' },
+  SEL('roundSize', 'Diameter', [[1, '1 stud'], [2, '2 studs']], 'round', true),
+  { k: 'hp', label: 'Height', hint: 'plates (3 = brick)', min: 1, max: 36, step: 1, for: 'brick tile slope invslope round' },
+  { k: 'slopeTop', label: 'Flat rows', hint: 'rows at the back without slope', min: 1, max: 31, step: 1, for: 'slope invslope' },
+  { k: 'slopeLip', label: 'Front edge', hint: 'mm, thickness at the front', min: 0.4, max: 30, step: 0.1, for: 'slope invslope' },
+  { k: 'bracketRows', label: 'Upright rows', hint: 'rows of side studs', min: 1, max: 4, step: 1, for: 'bracket' },
+  SEL('techHoles', 'Hole position', [['between', 'Between studs'], ['under', 'Under studs']], 'ebrick'),
+  { k: 'beamLen', label: 'Holes', hint: 'beam length', min: 1, max: 25, step: 1, for: 'ebeam' },
+  { k: 'axleLenStuds', label: 'Length', hint: 'studs', min: 1, max: 32, step: 1, for: 'eaxle' },
+  SEL('pinKind', 'Pin kind', [['friction', 'Friction pin (2 long)'], ['long', 'Long pin (3 long)'], ['axle', 'Pin with axle end']], 'epin'),
+  SEL('mpTorso', 'Body', [['standard', 'Standard'], ['broad', 'Broad'], ['slim', 'Slim'], ['child', 'Child']], 'minipeople'),
+  SEL('mpLegs', 'Legs', [['standard', 'Standard legs'], ['short', 'Short legs'], ['robe', 'Robe / dress']], 'minipeople'),
+  SEL('mpHead', 'Head', [['round', 'Round'], ['egg', 'Tall oval'], ['wide', 'Wide'], ['block', 'Blocky']], 'minipeople'),
+  SEL('mpHeadTop', 'Head top', [['stud', 'Solid stud'], ['hollow', 'Hollow stud'], ['none', 'No stud']], 'minipeople'),
+  SEL('mpPart', 'Export', [['all', 'Whole figure'], ['head', 'Head only'], ['torso', 'Torso only'], ['arms', 'Arms only'], ['hands', 'Hands only'], ['hips', 'Hips only'], ['legs', 'Legs / robe only']], 'minipeople'),
+  SEL('ftWhat', 'Test', [['tube', 'Tube Ø (grip on studs)'], ['stud', 'Stud Ø'], ['socket', 'Stud socket Ø'], ['hole', 'Pin hole Ø'], ['axlehole', 'Axle hole extra']], 'fittest'),
+  { k: 'ftStart', label: 'Start value', hint: 'mm, 0 = current setting', min: 0, max: 10, step: 0.01, for: 'fittest' },
+  { k: 'ftStep', label: 'Step', hint: 'mm between pieces', min: 0.01, max: 0.3, step: 0.01, for: 'fittest' },
+  { k: 'ftCount', label: 'Pieces', hint: 'notches 1 … n', min: 2, max: 6, step: 1, for: 'fittest' },
+  { k: 'hollowStuds', label: 'Hollow studs', type: 'check', for: 'brick slope invslope ebrick round bracket' },
+  { k: 'roundSmooth', label: 'Smooth top (no stud)', type: 'check', for: 'round' },
+  { k: 'beamThin', label: 'Thin beam (half thickness)', type: 'check', for: 'ebeam' },
+  { k: 'beamAxleEnds', label: 'Axle holes at both ends', type: 'check', for: 'ebeam' },
+];
+const NOTES = {
+  invslope: 'The sloped underside is printed as an overhang: steep slopes (45°) print cleanly, shallow ones may need supports.',
+  bracket: 'Side studs face forward; the upright plate prints vertically, no supports needed.',
+  epin: 'Printed lying down with flattened sides. Adjust the pin Ø in Fit if it is too loose or tight.',
+  minipeople: 'Original figures at the usual 4-brick scale: heads take bricks on top, feet sit on studs, hands hold 3.2 mm bars, all joints swivel. Print with 0.12–0.16 mm layers; a 0.2 mm nozzle gives the nicest hands.',
+  fittest: 'Each piece carries 1 … n notches. Print them, try them on real parts, then enter the best value in Fit & tolerances.',
+};
+const FIT = [
+  ['#', 'Bricks'],
+  ['clearance', 'Outer clearance', 'mm removed per side', 0.01],
+  ['studD', 'Stud Ø', 'mm', 0.01], ['studH', 'Stud height', 'mm', 0.05], ['hollowStudD', 'Hollow stud bore', 'mm', 0.05],
+  ['tubeOD', 'Tube outer Ø', 'mm, grips studs (2×2 and up)', 0.01], ['tubeID', 'Tube inner Ø', 'mm', 0.05],
+  ['postD', 'Post Ø', 'mm, 1×N underside pins', 0.01], ['studSocketD', 'Stud socket Ø', 'mm, round 1×1 and feet', 0.01],
+  ['wall', 'Wall thickness', 'mm', 0.05], ['top', 'Top thickness', 'mm', 0.05],
+  ['chamfer', 'Bottom chamfer', 'mm, fights elephant foot', 0.05],
+  ['#', 'Engineering parts'],
+  ['holeD', 'Pin hole Ø', 'mm', 0.01], ['cbD', 'Counterbore Ø', 'mm', 0.05], ['cbDepth', 'Counterbore depth', 'mm', 0.05],
+  ['pinD', 'Pin shaft Ø', 'mm', 0.01], ['pinLip', 'Pin snap lip', 'mm, radial', 0.01],
+  ['axleLen', 'Axle cross size', 'mm, tip to tip', 0.01], ['axleArm', 'Axle arm width', 'mm', 0.01],
+  ['axleHoleAdj', 'Axle hole extra', 'mm added to cross holes', 0.01],
+  ['#', 'Minipeople joints'],
+  ['jointD', 'Shoulder & hip pins Ø', 'mm', 0.05], ['bodyPegD', 'Neck & waist peg Ø', 'mm', 0.05],
+  ['wristD', 'Wrist peg Ø', 'mm', 0.05], ['gripD', 'Hand grip hole Ø', 'mm, holds 3.2 mm bars', 0.01],
+  ['jointClear', 'Joint clearance', 'mm added to joint holes', 0.01],
+  ['#', 'Quality'],
+  ['segments', 'Circle segments', 'smoothness', 4],
+];
+const FDM_FIT = { clearance: 0.1, studD: 4.8, tubeOD: 6.45, postD: 3.1, studSocketD: 4.9, holeD: 4.95, cbD: 6.3, pinD: 4.75,
+  axleLen: 4.75, axleArm: 1.75, axleHoleAdj: 0.15, gripD: 3.3, jointClear: 0.2, chamfer: 0.3 };
+const PICKS = [
+  ['1×2 brick', { type: 'brick', w: 1, l: 2, hp: 3 }], ['2×2 brick', { type: 'brick', w: 2, l: 2, hp: 3 }],
+  ['2×4 brick', { type: 'brick', w: 2, l: 4, hp: 3 }], ['1×4 plate', { type: 'brick', w: 1, l: 4, hp: 1 }],
+  ['2×4 plate', { type: 'brick', w: 2, l: 4, hp: 1 }], ['2×2 tile', { type: 'tile', w: 2, l: 2, hp: 1 }],
+  ['Round 1×1', { type: 'round', roundSize: 1, hp: 3, roundSmooth: false }], ['Round plate 2×2', { type: 'round', roundSize: 2, hp: 1, roundSmooth: false }],
+  ['Slope 45° 2×2', { type: 'slope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }], ['Inverted 45° 2×2', { type: 'invslope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }],
+  ['Bracket 1×2', { type: 'bracket', w: 2, bracketRows: 1 }], ['Eng. brick 1×4', { type: 'ebrick', l: 4, techHoles: 'between' }],
+  ['Beam 5', { type: 'ebeam', beamLen: 5 }], ['Axle 4', { type: 'eaxle', axleLenStuds: 4 }], ['Pin', { type: 'epin', pinKind: 'friction' }],
+  ['Minipeople', { type: 'minipeople', mpPart: 'all' }],
+];
+const DEFAULTS = { type: 'brick', w: 2, l: 4, hp: 3, slopeTop: 1, slopeLip: 1.6, techHoles: 'between', beamLen: 5, axleLenStuds: 4,
+  roundSize: 1, roundSmooth: false, bracketRows: 1, pinKind: 'friction',
+  mpTorso: 'standard', mpLegs: 'standard', mpHead: 'round', mpHeadTop: 'stud', mpPart: 'all',
+  ftWhat: 'tube', ftStart: 0, ftStep: 0.05, ftCount: 5,
+  hollowStuds: false, beamThin: false, beamAxleEnds: false, copies: 1, color: '#c8191c', color2: '#e8c39e', edges: true, mode: 'assembled',
+  fit: { ...DEFAULT_FIT } };
+let S;
+try { S = JSON.parse(localStorage.getItem('bricksmith') || 'null'); } catch (e) { S = null; }
+S = Object.assign(structuredClone(DEFAULTS), S || {});
+S.fit = Object.assign({ ...DEFAULT_FIT }, S.fit || {});
+if (!document.querySelector(`#types [data-t="${S.type}"]`)) S.type = 'brick';
+const save = () => { try { localStorage.setItem('bricksmith', JSON.stringify(S)); } catch (e) {} };
+
+// ---------- UI builders ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function numBox(host, get, set, step, min, max, id) {
+  host.innerHTML = `<button type="button" aria-label="Decrease">−</button><input id="${id}" inputmode="decimal"><button type="button" aria-label="Increase">+</button>`;
+  const [dn, inp, up] = host.children;
+  const dec = (String(step).split('.')[1] || '').length;
+  const show = () => { inp.value = (+get()).toFixed(dec); };
+  const put = v => { v = Math.min(max ?? 1e9, Math.max(min ?? -1e9, v)); set(+v.toFixed(dec)); show(); changed(); };
+  dn.onclick = () => put(+get() - step); up.onclick = () => put(+get() + step);
+  inp.onchange = () => { const v = parseFloat(inp.value.replace(',', '.')); if (isFinite(v)) put(v); else show(); };
+  inp.onkeydown = e => { if (e.key === 'ArrowUp') { e.preventDefault(); put(+get() + step); } if (e.key === 'ArrowDown') { e.preventDefault(); put(+get() - step); } };
+  show();
+}
+function buildParams() {
+  const host = $('#params');
+  host.innerHTML = PARAMS.filter(p => p.for.split(' ').includes(S.type)).map(p => {
+    if (p.type === 'check') return `<label class="check"><input type="checkbox" data-k="${p.k}" ${S[p.k] ? 'checked' : ''}>${esc(p.label)}</label>`;
+    if (p.type === 'select') return `<div class="row"><label for="p_${p.k}">${esc(p.label)}</label><select id="p_${p.k}" data-k="${p.k}">${p.opts.map(([v, t]) => `<option value="${v}" ${String(S[p.k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+    return `<div class="row"><label for="p_${p.k}">${esc(p.label)}<small>${esc(p.hint)}</small></label><div class="num" data-p="${p.k}"></div></div>`;
+  }).join('');
+  for (const el of host.querySelectorAll('[data-p]')) {
+    const p = PARAMS.find(q => q.k === el.dataset.p);
+    numBox(el, () => S[p.k], v => { S[p.k] = v; }, p.step, p.min, p.max, 'p_' + p.k);
+  }
+  for (const el of host.querySelectorAll('input[type=checkbox]')) el.onchange = () => { S[el.dataset.k] = el.checked; changed(); };
+  for (const el of host.querySelectorAll('select')) el.onchange = () => {
+    const p = PARAMS.find(q => q.k === el.dataset.k); S[p.k] = p.num ? +el.value : el.value; changed(true); };
+  for (const b of document.querySelectorAll('#types button')) b.setAttribute('aria-pressed', b.dataset.t === S.type);
+  $('#typeNote').textContent = NOTES[S.type] || '';
+  $('#typeNote').hidden = !NOTES[S.type];
+  $('#sizeHead').firstChild.textContent = S.type === 'minipeople' ? 'Figure ' : S.type === 'fittest' ? 'Test ' : 'Size ';
+  $('#modeBox').hidden = S.type !== 'minipeople';
+  $('#color2Row').hidden = S.type !== 'minipeople';
+}
+function buildFit() {
+  $('#fit').innerHTML = FIT.map(([k, l, h]) => k === '#' ? `<h3>${esc(l)}</h3>` :
+    `<div class="row"><label for="f_${k}">${esc(l)}<small>${esc(h)}</small></label><div class="num" data-f="${k}"></div></div>`).join('');
+  for (const el of document.querySelectorAll('[data-f]')) {
+    const [k, , , step] = FIT.find(r => r[0] === el.dataset.f);
+    numBox(el, () => S.fit[k], v => { S.fit[k] = v; }, step, k === 'segments' ? 12 : 0, k === 'segments' ? 128 : 50, 'f_' + k);
+  }
+}
+$('#types').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  const prev = S.type; S.type = b.dataset.t;
+  if (S.type === 'tile' && S.hp === 3) S.hp = 1;
+  if (S.type === 'brick' && prev === 'tile' && S.hp === 1) S.hp = 3;
+  if (S.type === 'slope' || S.type === 'invslope') { if (S.hp < 2) S.hp = 3; if (S.l < 2) S.l = 2; S.slopeTop = Math.min(S.slopeTop, S.l - 1); }
+  buildParams(); changed(true); };
+$('#picks').innerHTML = PICKS.map(([n], i) => `<button data-i="${i}">${esc(n)}</button>`).join('');
+$('#picks').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  Object.assign(S, PICKS[b.dataset.i][1]); buildParams(); changed(true); };
+$('#fitExact').onclick = () => { S.fit = { ...DEFAULT_FIT }; buildFit(); changed(); };
+$('#fitFdm').onclick = () => { S.fit = { ...DEFAULT_FIT, ...FDM_FIT }; buildFit(); changed(); };
+numBox($('[data-num=copies]'), () => S.copies, v => { S.copies = v; }, 1, 1, 100, 'copies');
+$('#color').value = S.color; $('#color2').value = S.color2;
+$('#color').oninput = e => { S.color = e.target.value; tintMaterials(); save(); };
+$('#color2').oninput = e => { S.color2 = e.target.value; tintMaterials(); save(); };
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.mode = b.dataset.m; save(); showMeshes(true); });
+
+// ---------- names ----------
+const opt = (k, v) => (PARAMS.find(p => p.k === k).opts.find(o => String(o[0]) === String(v)) || [, v])[1];
+function partName(p) {
+  const H = { 1: 'plate', 3: 'brick' }, mm = n => (n * 3.2).toFixed(1) + ' mm tall';
+  switch (p.type) {
+    case 'brick': return [`${p.w}×${p.l} ${H[p.hp] || p.hp + '-plate-high brick'}`, `${(p.w * 8 - 0.2).toFixed(1)} × ${(p.l * 8 - 0.2).toFixed(1)} mm, ${mm(p.hp)}`];
+    case 'tile': return [`${p.w}×${p.l} tile`, `Smooth top, ${mm(p.hp)}`];
+    case 'round': return [`Round ${p.roundSize}×${p.roundSize} ${p.roundSmooth ? 'tile' : H[p.hp] || 'brick'}`, `Ø ${(p.roundSize * 8 - 0.2).toFixed(1)} mm, ${mm(p.hp)}`];
+    case 'slope': case 'invslope': {
+      const deg = Math.round(Math.atan2(p.hp * 3.2 - p.slopeLip, 8 * (p.l - p.slopeTop) - 0.1) * 180 / Math.PI);
+      return [`${p.w}×${p.l} ${p.type === 'slope' ? 'slope' : 'inverted slope'} ${deg}°`, `${p.slopeTop} flat row${p.slopeTop > 1 ? 's' : ''}, ${mm(p.hp)}`];
+    }
+    case 'bracket': return [`Bracket 1×${p.w} – ${p.bracketRows}×${p.w}`, 'Side studs facing forward'];
+    case 'ebrick': return [`1×${p.l} engineering brick`, `Pin holes ${p.techHoles === 'under' || p.l === 1 ? 'under' : 'between'} studs`];
+    case 'ebeam': return [`Engineering beam ${p.beamLen}`, `${p.beamThin ? 'Thin' : 'Full'} beam${p.beamAxleEnds ? ', axle ends' : ''}`];
+    case 'eaxle': return [`Engineering axle ${p.axleLenStuds}`, `${(p.axleLenStuds * 8 - 0.2).toFixed(1)} mm, printed lying down`];
+    case 'epin': return [`Engineering ${opt('pinKind', p.pinKind).toLowerCase()}`, 'Printed lying down'];
+    case 'minipeople': return [`Minipeople: ${opt('mpTorso', p.mpTorso).toLowerCase()} body`,
+      `${opt('mpLegs', p.mpLegs)}, ${opt('mpHead', p.mpHead).toLowerCase()} head, ${opt('mpHeadTop', p.mpHeadTop).toLowerCase()}`];
+    case 'fittest': return [`Fit test: ${opt('ftWhat', p.ftWhat)}`, `${p.ftCount} pieces, step ${p.ftStep.toFixed(2)} mm`];
+  }
+}
+function fileBase(p) {
+  let n = partName(p)[0];
+  if (p.type === 'minipeople' && p.mpPart !== 'all') n += ' ' + p.mpPart;
+  return n.replace(/×/g, 'x').replace(/°/g, 'deg').replace(/Ø/g, 'd').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').toLowerCase();
+}
+
+// ---------- three.js ----------
+const host = $('#view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 5000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(60, -80, 140); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-90, 60, 40); scene.add(fill);
+const MATS = { main: new THREE.MeshStandardMaterial({ roughness: 0.32 }), dark: new THREE.MeshStandardMaterial({ roughness: 0.32 }), skin: new THREE.MeshStandardMaterial({ roughness: 0.4 }) };
+function tintMaterials() {
+  MATS.main.color.set(S.color);
+  MATS.dark.color.set(S.type === 'minipeople' ? new THREE.Color(S.color).multiplyScalar(0.55) : S.color);
+  MATS.skin.color.set(S.type === 'minipeople' ? S.color2 : S.color);
+}
+tintMaterials();
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
+const group = new THREE.Group(); scene.add(group);
+let grid, lastBox;
+function resize() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(host); resize();
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+function setView(v) {
+  if (!lastBox) return;
+  const size = lastBox.getSize(new THREE.Vector3()), c = lastBox.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z, 16) * 1.15 / Math.tan(camera.fov * Math.PI / 360);
+  const d = { iso: [0.75, -1, 0.85], top: [0, -0.001, 1], front: [0, -1, 0.05], side: [1, 0, 0.05], bottom: [0.5, -0.7, -1] }[v];
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(new THREE.Vector3(...d).normalize(), r); controls.update();
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
+$('#edgesBtn').onclick = () => { S.edges = !S.edges; group.traverse(o => { if (o.isLineSegments) o.visible = S.edges; }); save(); };
+
+// ---------- geometry ----------
+let W = null, parts = [];   // parts: { name, tint, A: {verts,tris}, P: {verts,tris,size}, volume }
+function grab(m, normalize) {
+  const mm = m.getMesh(), np = mm.numProp, vp = mm.vertProperties, b = m.boundingBox();
+  const o = normalize ? b.min : [0, 0, 0];
+  const verts = new Float32Array(vp.length / np * 3);
+  for (let i = 0, j = 0; i < vp.length; i += np, j += 3) { verts[j] = vp[i] - o[0]; verts[j + 1] = vp[i + 1] - o[1]; verts[j + 2] = vp[i + 2] - o[2]; }
+  return { verts, tris: new Uint32Array(mm.triVerts), size: [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]] };
+}
+function layout() { // shelf packing of copies x parts; returns [{k, x, y}]
+  const items = [];
+  for (let c = 0; c < S.copies; c++) parts.forEach((p, k) => items.push(k));
+  const maxW = Math.max(110, ...parts.map(p => p.P.size[0])), gap = 4, out = [];
+  let x = 0, y = 0, rowH = 0;
+  for (const k of items) {
+    const [sx, sy] = parts[k].P.size;
+    if (x > 0 && x + sx > maxW) { x = 0; y += rowH + gap; rowH = 0; }
+    out.push({ k, x, y }); x += sx + gap; rowH = Math.max(rowH, sy);
+  }
+  return out;
+}
+let timer = 0, firstFit = true;
+function changed(refit) { save(); clearTimeout(timer); timer = setTimeout(() => rebuild(refit), 90); }
+function setStatus(t, err) { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; }
+function rebuild(refit) {
+  if (!W) return;
+  const t0 = performance.now();
+  let res;
+  try { res = buildParts(W, S); }
+  catch (e) { setStatus('Could not build this part: ' + e.message, true); console.error(e); return; }
+  let ok = true;
+  parts = res.map(o => {
+    if (o.m.status() !== 'NoError' || o.m.isEmpty()) ok = false;
+    const mp = o.rot ? o.m.rotate(o.rot) : o.m;
+    const r = { name: o.name, tint: o.tint, A: grab(o.m, false), P: grab(mp, true), volume: o.m.volume() };
+    if (mp !== o.m) mp.delete();
+    o.m.delete();
+    return r;
+  });
+  showMeshes(refit);
+  const [t, s] = partName(S);
+  $('#ptitle').innerHTML = `${esc(t)}<small>${esc(s)}</small>`;
+  $('#fname').value = fileBase(S) + (S.copies > 1 ? `_x${S.copies}` : '');
+  $('#plist').innerHTML = parts.length > 1 ? parts.map(p => `<li>${esc(p.name)}</li>`).join('') : '';
+  const cm3 = parts.reduce((a, p) => a + p.volume, 0) / 1000 * S.copies;
+  const sz = parts.length === 1 ? parts[0].P.size : null;
+  const tris = parts.reduce((a, p) => a + p.P.tris.length / 3, 0);
+  $('#stats').innerHTML = [
+    sz ? ['Size', sz.map(v => v.toFixed(2)).join(' × ') + ' mm'] : ['Parts', parts.length * S.copies],
+    ['Triangles', tris],
+    ['Volume', cm3.toFixed(2) + ' cm³'],
+    ['PLA, solid', (cm3 * 1.24).toFixed(2) + ' g'],
+  ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
+  setStatus(ok ? `Watertight solid${parts.length > 1 ? 's' : ''} · built in ${Math.round(performance.now() - t0)} ms` : 'Geometry warning: a part is not a valid solid', !ok);
+}
+function showMeshes(refit) {
+  for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); }
+  const assembled = S.type === 'minipeople' && S.mode !== 'print';
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m === 'print') !== assembled));
+  const place = assembled ? parts.map((p, k) => ({ k, x: 0, y: 0 })) : layout();
+  for (const { k, x, y } of place) {
+    const d = assembled ? parts[k].A : parts[k].P;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(d.verts, 3));
+    g.setIndex(new THREE.BufferAttribute(d.tris, 1));
+    const mesh = new THREE.Mesh(toCreasedNormals(g, Math.PI / 7), MATS[parts[k].tint] || MATS.main);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), edgeMat); edges.visible = S.edges;
+    g.dispose();
+    mesh.position.set(x, y, 0); edges.position.set(x, y, 0);
+    group.add(mesh, edges);
+  }
+  // centre the group on the origin, bottom at z = 0
+  group.position.set(0, 0, 0); group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3());
+  group.position.set(-c.x, -c.y, -box.min.z); group.updateMatrixWorld(true);
+  const nb = new THREE.Box3().setFromObject(group);
+  const s = nb.getSize(new THREE.Vector3()), gsz = Math.ceil((Math.max(s.x, s.y) + 48) / 16) * 16;
+  if (grid) { scene.remove(grid); grid.geometry.dispose(); }
+  grid = new THREE.GridHelper(gsz, gsz / 8, 0x8a8780, 0xb8b5ad); grid.rotation.x = Math.PI / 2; grid.position.z = -0.02;
+  grid.material.transparent = true; grid.material.opacity = 0.5; scene.add(grid);
+  const changedSize = !lastBox || s.distanceTo(lastBox.getSize(new THREE.Vector3())) > 0.01;
+  lastBox = nb;
+  tintMaterials();
+  if (firstFit || refit || changedSize) { setView('iso'); firstFit = false; }
+}
+
+// ---------- export ----------
+function makeSTL() {
+  const place = layout(), nt = place.reduce((a, q) => a + parts[q.k].P.tris.length / 3, 0);
+  const buf = new ArrayBuffer(84 + 50 * nt), dv = new DataView(buf);
+  const head = 'BrickSmith ' + fileBase(S); for (let i = 0; i < Math.min(80, head.length); i++) dv.setUint8(i, head.charCodeAt(i) & 127);
+  dv.setUint32(80, nt, true);
+  let o = 84;
+  for (const { k, x: dx, y: dy } of place) {
+    const { verts: v, tris: t } = parts[k].P;
+    for (let i = 0; i < t.length; i += 3) {
+      const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3;
+      const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, L = Math.hypot(nx, ny, nz) || 1;
+      dv.setFloat32(o, nx / L, true); dv.setFloat32(o + 4, ny / L, true); dv.setFloat32(o + 8, nz / L, true); o += 12;
+      for (const q of [a, b, c]) { dv.setFloat32(o, v[q] + dx, true); dv.setFloat32(o + 4, v[q + 1] + dy, true); dv.setFloat32(o + 8, v[q + 2], true); o += 12; }
+      o += 2;
+    }
+  }
+  return new Blob([buf], { type: 'model/stl' });
+}
+function make3MF() {
+  const objs = parts.map((p, k) => {
+    const { verts: v, tris: t } = p.P, vx = [], tr = [];
+    for (let i = 0; i < v.length; i += 3) vx.push(`<vertex x="${+v[i].toFixed(5)}" y="${+v[i + 1].toFixed(5)}" z="${+v[i + 2].toFixed(5)}"/>`);
+    for (let i = 0; i < t.length; i += 3) tr.push(`<triangle v1="${t[i]}" v2="${t[i + 1]}" v3="${t[i + 2]}"/>`);
+    return `<object id="${k + 1}" name="${esc(p.name)}" type="model"><mesh><vertices>${vx.join('')}</vertices><triangles>${tr.join('')}</triangles></mesh></object>`;
+  });
+  const items = layout().map(({ k, x, y }) => `<item objectid="${k + 1}" transform="1 0 0 0 1 0 0 0 1 ${(x + 20).toFixed(3)} ${(y + 20).toFixed(3)} 0" printable="1"/>`).join('');
+  const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<metadata name="Title">${esc(partName(S)[0])}</metadata><metadata name="Application">BrickSmith</metadata>
+<resources>${objs.join('')}</resources>
+<build>${items}</build></model>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`;
+  return zip([['[Content_Types].xml', ct], ['_rels/.rels', rels], ['3D/3dmodel.model', model]], 'model/3mf');
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files, type) { // stored (uncompressed) ZIP
+  const enc = new TextEncoder(), chunks = [], central = []; let off = 0;
+  for (const [n, s] of files) {
+    const name = enc.encode(n), data = enc.encode(s), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+    chunks.push(lh, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch, name);
+    off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((a, b) => a + b.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...chunks, ...central, end], { type });
+}
+function download(blob, ext) {
+  const base = ($('#fname').value.trim() || fileBase(S)).replace(/[^\w.-]+/g, '_');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base + ext;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  setStatus(`Saved ${base + ext} (${(blob.size / 1024).toFixed(0)} KB)`);
+}
+$('#dlStl').onclick = () => parts.length && download(makeSTL(), '.stl');
+$('#dl3mf').onclick = () => parts.length && download(make3MF(), '.3mf');
+window.__bs = { makeSTL, make3MF, S, get parts() { return parts; }, rebuild };
+
+// ---------- start ----------
+buildParams(); buildFit();
+try {
+  W = await Module(); W.setup();
+  rebuild(true);
+} catch (e) { setStatus('Could not load the geometry engine (needs internet for the CDN): ' + e.message, true); console.error(e); }
+</script>
+</body>
+</html>
