@@ -73,6 +73,19 @@ test('minipeople feet stand on the ground, head on top', () => {
   assert.ok(Math.abs(leg.min[2]) < 1e-6);
   assert.ok(head.max[2] > 38 && head.max[2] < 46, 'figure height ' + head.max[2]);
 });
+test('minipeople caps fit every head shape', () => {
+  for (const mpCap of ['dome', 'visor', 'brim', 'tophat'])
+    for (const mpHead of ['round', 'egg', 'wide', 'block']) {
+      assert.equal(build({ type: 'minipeople', mpCap, mpHead, mpPart: 'cap' }).length, 1);
+      assert.equal(build({ type: 'minipeople', mpCap, mpHead }).length, 10);
+    }
+});
+test('baseplates: thin, studded, square or rounded', () => {
+  const [b] = build({ type: 'baseplate', w: 16, l: 16, bpThick: 1.0, bpRadius: 4 });
+  assert.deepEqual(b.size.map(v => +v.toFixed(2)), [127.8, 127.8, 1.0 + DEFAULT_FIT.studH]);
+  assert.equal(b.genus, 0);
+  build({ type: 'baseplate', w: 8, l: 12, bpThick: 0.8, bpRadius: 0, hollowStuds: true });
+});
 test('fit test kits', () => {
   for (const ftWhat of ['tube', 'stud', 'socket', 'hole', 'axlehole'])
     assert.equal(build({ type: 'fittest', ftWhat, ftStart: 0, ftStep: 0.05, ftCount: 4 }).length, 4);

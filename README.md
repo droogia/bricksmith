@@ -6,17 +6,18 @@ It's one self-contained HTML file: nothing to install, no server needed (it load
 
 **Live:** https://droogia.github.io/bricksmith/
 
-**Version:** v0.2
+**Version:** v0.3
 
 ## Features
 
 a) System parts
    - a.1) Bricks and plates of any size (width × length in studs, height in plates)
    - a.2) Tiles (smooth top)
-   - a.3) Round 1×1 and 2×2 bricks, plates and tiles
-   - a.4) Slopes and inverted slopes (angle set by flat rows and front edge)
-   - a.5) Brackets with forward-facing side studs (1 to 4 rows)
-   - a.6) Hollow studs option
+   - a.3) Thin baseplates up to 48×48 studs (thickness 0.4–3.2 mm, square or rounded corners)
+   - a.4) Round 1×1 and 2×2 bricks, plates and tiles
+   - a.5) Slopes and inverted slopes (angle set by flat rows and front edge)
+   - a.6) Brackets with forward-facing side studs (1 to 4 rows)
+   - a.7) Hollow studs option
 
 b) Engineering parts
    - b.1) Engineering bricks 1×N with pin holes between or under the studs
@@ -28,9 +29,10 @@ c) Minipeople (original design at the usual 4-brick figure scale)
    - c.1) Bodies: standard, broad, slim, child
    - c.2) Legs: standard, short, robe / dress
    - c.3) Heads: round, tall oval, wide, blocky; top with solid stud, hollow stud or none
-   - c.4) Separate parts with swivel joints: head, torso, arms, hands, hips, legs
-   - c.5) Feet sit on studs, heads take bricks on top, hands hold 3.2 mm bars
-   - c.6) Whole figure or a single part; assembled or print-layout preview
+   - c.4) Optional cap: beanie, cap with visor, wide-brim hat, top hat (sits on the head stud)
+   - c.5) Separate parts with swivel joints: cap, head, torso, arms, hands, hips, legs
+   - c.6) Feet sit on studs, heads take bricks on top, hands hold 3.2 mm bars
+   - c.7) Whole figure or a single part; assembled or print-layout preview
 
 d) Fit test kits
    - d.1) 2 to 6 pieces with stepped tube Ø, stud Ø, stud socket Ø, pin hole Ø or axle hole size
@@ -79,6 +81,7 @@ The tests extract the geometry code from `bricksmith.html` and build every part 
 
 ## Changelog
 
+- **v0.3** (2026-12-06): thin baseplates, minipeople caps, minipeople face the camera in the preview.
 - **v0.2** (2026-12-06): round parts, inverted slopes, brackets, engineering pins, minipeople, fit test kits, multi-part 3MF export, print-orientation layout.
 - **v0.1** (2026-12-06): first version: bricks, plates, tiles, slopes, engineering bricks, beams and axles; STL and 3MF export.
 
