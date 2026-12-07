@@ -81,10 +81,23 @@ test('minipeople caps fit every head shape', () => {
     }
 });
 test('baseplates: thin, studded, square or rounded', () => {
-  const [b] = build({ type: 'baseplate', w: 16, l: 16, bpThick: 1.0, bpRadius: 4 });
+  const [b] = build({ type: 'baseplate', bpW: 16, bpL: 16, bpThick: 1.0, bpRadius: 4 });
   assert.deepEqual(b.size.map(v => +v.toFixed(2)), [127.8, 127.8, 1.0 + DEFAULT_FIT.studH]);
   assert.equal(b.genus, 0);
-  build({ type: 'baseplate', w: 8, l: 12, bpThick: 0.8, bpRadius: 0, hollowStuds: true });
+  build({ type: 'baseplate', bpW: 8, bpL: 12, bpThick: 0.8, bpRadius: 0, hollowStuds: true });
+});
+test('road baseplates: flat areas only on 32x32, split 7-18-7', () => {
+  const base = { type: 'baseplate', bpW: 32, bpL: 32, bpThick: 1.0, bpRadius: 4 };
+  const plain = build(base)[0].volume;
+  const studVol = (plain - build({ ...base, bpFlat: Array(9).fill(true) })[0].volume) / (32 * 32);
+  const straight = build({ ...base, bpFlat: [0, 0, 0, 1, 1, 1, 0, 0, 0].map(Boolean) })[0].volume;
+  assert.ok(Math.abs((plain - straight) / studVol - 18 * 32) < 1, 'middle band removes 18 x 32 studs');
+  const corner = build({ ...base, bpFlat: [1, 0, 0, 0, 0, 0, 0, 0, 0].map(Boolean) })[0].volume;
+  assert.ok(Math.abs((plain - corner) / studVol - 7 * 7) < 1, 'a corner area removes 7 x 7 studs');
+  const allFlat = build({ ...base, bpFlat: Array(9).fill(true) })[0];
+  assert.ok(Math.abs(allFlat.size[2] - 1.0) < 1e-6, 'all flat = bare plate');
+  const small = { ...base, bpW: 16, bpL: 16 };
+  assert.equal(build({ ...small, bpFlat: Array(9).fill(true) })[0].volume, build(small)[0].volume, 'ignored on other sizes');
 });
 test('fit test kits', () => {
   for (const ftWhat of ['tube', 'stud', 'socket', 'hole', 'axlehole'])

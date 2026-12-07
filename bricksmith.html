@@ -54,6 +54,17 @@ main{position:relative;overflow:hidden}
 .title{font-size:30px;font-weight:700;line-height:1.05;text-shadow:0 1px 0 var(--bg)}
 .title small{display:block;font-size:16px;font-weight:400;color:var(--mute);margin-top:4px}
 .views{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:42px;border:0;background:var(--field);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk);font-weight:600}
+.roadbox{margin:14px 0 4px}
+.roadbox h3{font-size:16px;margin:0 0 2px}.roadbox p{margin:0 0 8px;font-size:14px;color:var(--mute)}
+.roadmap{display:grid;grid-template-columns:7fr 18fr 7fr;grid-template-rows:7fr 18fr 7fr;width:min(100%,260px);aspect-ratio:1;border:2px solid var(--line);border-radius:10px;overflow:hidden;gap:2px;background:var(--line);margin-bottom:10px}
+.roadmap button{border:0;cursor:pointer;padding:0;background-color:var(--bpc,#3f9b3f);background-image:radial-gradient(circle,rgba(255,255,255,.4) 0 2.4px,transparent 2.9px);background-size:8.12px 8.12px;background-position:-0.06px -0.06px}
+.roadmap button[aria-pressed=true]{background:#46474a}
+.roadmap button:hover{filter:brightness(1.12)}
+.roadmap.off{opacity:.4;pointer-events:none}
 .ver{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
 #fit h3{font-size:15px;margin:16px 0 4px;color:var(--mute)}
 .plist{margin:10px 0 0;padding-left:22px;font-size:14px;color:var(--mute);columns:2}
@@ -80,7 +91,7 @@ main{position:relative;overflow:hidden}
 <div class="app">
 <aside>
   <h1>Brick<b>Smith</b></h1>
-  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.3</span></p>
+  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.4</span></p>
 
   <h2>Part</h2>
   <div class="types" id="types">
@@ -118,7 +129,8 @@ main{position:relative;overflow:hidden}
 
   <h2>Export</h2>
   <div class="row"><label for="copies">Copies<small>of the whole set, arranged on the bed</small></label><div class="num" data-num="copies"></div></div>
-  <div class="row"><label for="color">Main colour<small>preview only</small></label><input type="color" id="color"></div>
+  <div class="row" id="colorRow"><label for="color">Main colour<small>preview only</small></label><input type="color" id="color"></div>
+  <div class="row" id="bpColorRow"><label>Baseplate colour<small>preview only</small></label><div class="seg" id="bpColor"><button data-c="green">Green</button><button data-c="grey">Grey</button></div></div>
   <div class="row" id="color2Row"><label for="color2">Head &amp; hands colour<small>preview only</small></label><input type="color" id="color2"></div>
   <div class="row" style="grid-template-columns:1fr"><input type="text" id="fname" aria-label="File name" spellcheck="false"></div>
   <div class="exp">
@@ -173,6 +185,17 @@ const MP_TORSO = {  // width, height, depth
   standard: [15.6, 12.8, 7.6], broad: [17.6, 12.8, 8.4], slim: [13.6, 12.8, 7.0], child: [13.6, 9.6, 7.0],
 };
 const MP_LEG_AXIS = { standard: 11.2, short: 6.4, robe: 11.2 };
+
+// Road baseplates: a 32x32 plate is split 7-18-7 on both axes into 9 areas.
+// p.bpFlat[k] (k = row * 3 + col, row 0 = back edge, col 0 = left) makes area k studless.
+const BP_ROAD_SPLIT = [7, 18, 7];
+function bpZone(n) { return n < BP_ROAD_SPLIT[0] ? 0 : n < BP_ROAD_SPLIT[0] + BP_ROAD_SPLIT[1] ? 1 : 2; }
+function bpRoadsAllowed(p) { return (p.bpW | 0) === 32 && (p.bpL | 0) === 32; }
+function bpFlatAt(p) {
+  const fl = Array.isArray(p.bpFlat) ? p.bpFlat : [];
+  if (!bpRoadsAllowed(p) || !fl.some(Boolean)) return () => false;
+  return (i, j) => !!fl[(2 - bpZone(j)) * 3 + bpZone(i)];
+}
 
 function buildParts(W, p) {
   const { Manifold, CrossSection } = W;
@@ -354,7 +377,8 @@ function buildParts(W, p) {
       break;
     }
 
-    case 'baseplate': { // thin studded plate, optional rounded corners
+    case 'baseplate': { // thin studded plate, optional rounded corners and flat (road) areas
+      const Wn = Math.max(1, p.bpW | 0), Ln = Math.max(1, p.bpL | 0);
       const X1 = PITCH * Wn - c, Y1 = PITCH * Ln - c, th = Math.max(0.4, +p.bpThick || 1.0);
       const rad = Math.min(Math.max(0, +p.bpRadius || 0), Math.min(X1 - c, Y1 - c) / 2 - 0.01);
       let cs;
@@ -363,9 +387,10 @@ function buildParts(W, p) {
         for (const [x, y] of [[c + rad, c + rad], [X1 - rad, c + rad], [X1 - rad, Y1 - rad], [c + rad, Y1 - rad]]) cc.push(T(CrossSection.circle(rad).translate([x, y])));
         cs = T(CrossSection.hull(cc));
       } else cs = T(CrossSection.square([X1 - c, Y1 - c]).translate([c, c]));
-      const one = stud(0, 0, th), copies = [];
-      for (let i = 0; i < Wn; i++) for (let j = 0; j < Ln; j++) copies.push(T(one.translate([PITCH * i + 4, PITCH * j + 4, 0])));
-      add('Baseplate', T(Manifold.union(T(Manifold.extrude(cs, th)), T(Manifold.compose(copies)))));
+      const one = stud(0, 0, th), copies = [], flat = bpFlatAt(p);
+      for (let i = 0; i < Wn; i++) for (let j = 0; j < Ln; j++) if (!flat(i, j)) copies.push(T(one.translate([PITCH * i + 4, PITCH * j + 4, 0])));
+      const plate = T(Manifold.extrude(cs, th));
+      add('Baseplate', copies.length ? T(Manifold.union(plate, T(Manifold.compose(copies)))) : plate);
       break;
     }
     case 'minipeople': buildMinipeople(); break;
@@ -522,8 +547,10 @@ function buildParts(W, p) {
 // ---------- parameters ----------
 const SEL = (k, label, opts, forT, num) => ({ k, label, type: 'select', opts, for: forT, num });
 const PARAMS = [
-  { k: 'w', label: 'Width', hint: 'studs', min: 1, max: 48, step: 1, for: 'brick tile slope invslope bracket baseplate' },
-  { k: 'l', label: 'Length', hint: 'studs', min: 1, max: 48, step: 1, for: 'brick tile slope invslope ebrick baseplate' },
+  { k: 'w', label: 'Width', hint: 'studs', min: 1, max: 32, step: 1, for: 'brick tile slope invslope bracket' },
+  { k: 'l', label: 'Length', hint: 'studs', min: 1, max: 32, step: 1, for: 'brick tile slope invslope ebrick' },
+  { k: 'bpW', label: 'Width', hint: 'studs', min: 1, max: 48, step: 1, for: 'baseplate' },
+  { k: 'bpL', label: 'Length', hint: 'studs', min: 1, max: 48, step: 1, for: 'baseplate' },
   { k: 'bpThick', label: 'Plate thickness', hint: 'mm, under the studs', min: 0.4, max: 3.2, step: 0.1, for: 'baseplate' },
   { k: 'bpRadius', label: 'Corner radius', hint: 'mm, 0 = square', min: 0, max: 16, step: 0.5, for: 'baseplate' },
   SEL('roundSize', 'Diameter', [[1, '1 stud'], [2, '2 studs']], 'round', true),
@@ -554,7 +581,7 @@ const NOTES = {
   invslope: 'The sloped underside is printed as an overhang: steep slopes (45°) print cleanly, shallow ones may need supports.',
   bracket: 'Side studs face forward; the upright plate prints vertically, no supports needed.',
   epin: 'Printed lying down with flattened sides. Adjust the pin Ø in Fit if it is too loose or tight.',
-  baseplate: 'Thin plate with studs on top. Large thin plates like a textured PEI sheet, a slow first layer and a brim; 32×32 is 255.8 mm, 40×40 is 319.8 mm. Big sizes take a few seconds to build.',
+  baseplate: 'Thin plate with studs on top. Large thin plates print best on a textured PEI sheet, with a slow first layer and a brim. 32×32 is 255.8 mm, 40×40 is 319.8 mm. Big sizes take a few seconds to build.',
   minipeople: 'Original figures at the usual 4-brick scale: heads take bricks on top, feet sit on studs, hands hold 3.2 mm bars, all joints swivel. Caps sit on the head stud and print upright (tree supports help inside tall hats). Print with 0.12–0.16 mm layers; a 0.2 mm nozzle gives the nicest hands.',
   fittest: 'Each piece carries 1 … n notches. Print them, try them on real parts, then enter the best value in Fit & tolerances.',
 };
@@ -584,7 +611,8 @@ const PICKS = [
   ['1×2 brick', { type: 'brick', w: 1, l: 2, hp: 3 }], ['2×2 brick', { type: 'brick', w: 2, l: 2, hp: 3 }],
   ['2×4 brick', { type: 'brick', w: 2, l: 4, hp: 3 }], ['1×4 plate', { type: 'brick', w: 1, l: 4, hp: 1 }],
   ['2×4 plate', { type: 'brick', w: 2, l: 4, hp: 1 }], ['2×2 tile', { type: 'tile', w: 2, l: 2, hp: 1 }],
-  ['Baseplate 16×16', { type: 'baseplate', w: 16, l: 16, bpThick: 1.0, bpRadius: 4 }], ['Baseplate 32×32', { type: 'baseplate', w: 32, l: 32, bpThick: 1.0, bpRadius: 4 }],
+  ['Baseplate 16×16', { type: 'baseplate', bpW: 16, bpL: 16 }], ['Baseplate 32×32', { type: 'baseplate', bpW: 32, bpL: 32 }],
+  ['Road plate 32×32', { type: 'baseplate', bpW: 32, bpL: 32, bpFlat: [0, 0, 0, 1, 1, 1, 0, 0, 0].map(Boolean) }],
   ['Round 1×1', { type: 'round', roundSize: 1, hp: 3, roundSmooth: false }], ['Round plate 2×2', { type: 'round', roundSize: 2, hp: 1, roundSmooth: false }],
   ['Slope 45° 2×2', { type: 'slope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }], ['Inverted 45° 2×2', { type: 'invslope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }],
   ['Bracket 1×2', { type: 'bracket', w: 2, bracketRows: 1 }], ['Eng. brick 1×4', { type: 'ebrick', l: 4, techHoles: 'between' }],
@@ -593,7 +621,7 @@ const PICKS = [
 ];
 const DEFAULTS = { type: 'brick', w: 2, l: 4, hp: 3, slopeTop: 1, slopeLip: 1.6, techHoles: 'between', beamLen: 5, axleLenStuds: 4,
   roundSize: 1, roundSmooth: false, bracketRows: 1, pinKind: 'friction',
-  mpTorso: 'standard', mpLegs: 'standard', mpHead: 'round', mpHeadTop: 'stud', mpCap: 'none', mpPart: 'all', bpThick: 1.0, bpRadius: 4,
+  mpTorso: 'standard', mpLegs: 'standard', mpHead: 'round', mpHeadTop: 'stud', mpCap: 'none', mpPart: 'all', bpThick: 1.0, bpRadius: 4, bpW: 32, bpL: 32, bpColor: 'green', bpFlat: Array(9).fill(false),
   ftWhat: 'tube', ftStart: 0, ftStep: 0.05, ftCount: 5,
   hollowStuds: false, beamThin: false, beamAxleEnds: false, copies: 1, color: '#c8191c', color2: '#e8c39e', edges: true, mode: 'assembled',
   fit: { ...DEFAULT_FIT } };
@@ -602,6 +630,8 @@ try { S = JSON.parse(localStorage.getItem('bricksmith') || 'null'); } catch (e) 
 S = Object.assign(structuredClone(DEFAULTS), S || {});
 S.fit = Object.assign({ ...DEFAULT_FIT }, S.fit || {});
 if (!document.querySelector(`#types [data-t="${S.type}"]`)) S.type = 'brick';
+if (!Array.isArray(S.bpFlat) || S.bpFlat.length !== 9) S.bpFlat = Array(9).fill(false);
+if (!['green', 'grey'].includes(S.bpColor)) S.bpColor = 'green';
 const save = () => { try { localStorage.setItem('bricksmith', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- UI builders ----------
@@ -638,7 +668,35 @@ function buildParams() {
   $('#sizeHead').firstChild.textContent = S.type === 'minipeople' ? 'Figure ' : S.type === 'fittest' ? 'Test ' : 'Size ';
   $('#modeBox').hidden = S.type !== 'minipeople';
   $('#color2Row').hidden = S.type !== 'minipeople';
+  $('#colorRow').hidden = S.type === 'baseplate';
+  $('#bpColorRow').hidden = S.type !== 'baseplate';
+  if (S.type === 'baseplate') {
+    host.insertAdjacentHTML('beforeend', `<div class="roadbox"><h3>Flat areas (roads)</h3><p id="roadHint"></p>
+      <div class="roadmap" id="roadmap">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-k="${k}" aria-label="Area ${Math.floor(k / 3) + 1}-${k % 3 + 1}"></button>`).join('')}</div>
+      <div class="chips" id="roadPresets">${ROAD_PRESETS.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('')}<button data-rot="1">Rotate 90°</button></div></div>`);
+    $('#roadmap').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.bpFlat[b.dataset.k] = !S.bpFlat[b.dataset.k]; renderRoadMap(); changed(); };
+    $('#roadPresets').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.rot) { const o = S.bpFlat.slice(); S.bpFlat = o.map((_, k) => o[(2 - k % 3) * 3 + Math.floor(k / 3)]); }
+      else S.bpFlat = ROAD_PRESETS[b.dataset.i][1].map(Boolean);
+      renderRoadMap(); changed(); };
+    renderRoadMap();
+  }
 }
+const BP_COLORS = { green: '#3f9b3f', grey: '#9fa19e' };
+const ROAD_PRESETS = [['No roads', [0, 0, 0, 0, 0, 0, 0, 0, 0]], ['Straight', [0, 0, 0, 1, 1, 1, 0, 0, 0]], ['Crossroad', [0, 1, 0, 1, 1, 1, 0, 1, 0]],
+  ['T-junction', [0, 0, 0, 1, 1, 1, 0, 1, 0]], ['Curve', [0, 0, 0, 0, 1, 1, 0, 1, 0]], ['Dead end', [0, 0, 0, 0, 1, 1, 0, 0, 0]], ['All flat', [1, 1, 1, 1, 1, 1, 1, 1, 1]]];
+function renderRoadMap() {
+  const m = $('#roadmap'); if (!m) return;
+  const ok = bpRoadsAllowed(S);
+  m.classList.toggle('off', !ok);
+  m.style.setProperty('--bpc', BP_COLORS[S.bpColor] || BP_COLORS.green);
+  m.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!S.bpFlat[b.dataset.k]));
+  $('#roadHint').textContent = ok ? 'Click an area to make it flat; the plate is split 7 – 18 – 7 studs on both sides. Top of the map = back edge.'
+    : 'Available on 32×32 baseplates only.';
+}
+$('#bpColor').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.bpColor = b.dataset.c; renderBpColor(); tintMaterials(); renderRoadMap(); save(); };
+function renderBpColor() { document.querySelectorAll('#bpColor button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.bpColor)); }
+renderBpColor();
 function buildFit() {
   $('#fit').innerHTML = FIT.map(([k, l, h]) => k === '#' ? `<h3>${esc(l)}</h3>` :
     `<div class="row"><label for="f_${k}">${esc(l)}<small>${esc(h)}</small></label><div class="num" data-f="${k}"></div></div>`).join('');
@@ -650,7 +708,6 @@ function buildFit() {
 $('#types').onclick = e => { const b = e.target.closest('button'); if (!b) return;
   const prev = S.type; S.type = b.dataset.t;
   if (S.type === 'tile' && S.hp === 3) S.hp = 1;
-  if (S.type === 'baseplate' && S.w * S.l < 16) { S.w = 16; S.l = 16; }
   if (S.type === 'brick' && prev === 'tile' && S.hp === 1) S.hp = 3;
   if (S.type === 'slope' || S.type === 'invslope') { if (S.hp < 2) S.hp = 3; if (S.l < 2) S.l = 2; S.slopeTop = Math.min(S.slopeTop, S.l - 1); }
   buildParams(); changed(true); };
@@ -672,7 +729,10 @@ function partName(p) {
   switch (p.type) {
     case 'brick': return [`${p.w}×${p.l} ${H[p.hp] || p.hp + '-plate-high brick'}`, `${(p.w * 8 - 0.2).toFixed(1)} × ${(p.l * 8 - 0.2).toFixed(1)} mm, ${mm(p.hp)}`];
     case 'tile': return [`${p.w}×${p.l} tile`, `Smooth top, ${mm(p.hp)}`];
-    case 'baseplate': return [`${p.w}×${p.l} baseplate`, `${(p.w * 8 - 0.2).toFixed(1)} × ${(p.l * 8 - 0.2).toFixed(1)} mm, ${(+p.bpThick).toFixed(1)} mm thick`];
+    case 'baseplate': {
+      const road = bpRoadsAllowed(p) && p.bpFlat.some(Boolean);
+      return [`${p.bpW}×${p.bpL} ${road ? 'road ' : ''}baseplate`, `${(p.bpW * 8 - 0.2).toFixed(1)} × ${(p.bpL * 8 - 0.2).toFixed(1)} mm, ${(+p.bpThick).toFixed(1)} mm thick, ${p.bpColor}${road ? ', ' + p.bpFlat.filter(Boolean).length + ' flat areas' : ''}`];
+    }
     case 'round': return [`Round ${p.roundSize}×${p.roundSize} ${p.roundSmooth ? 'tile' : H[p.hp] || 'brick'}`, `Ø ${(p.roundSize * 8 - 0.2).toFixed(1)} mm, ${mm(p.hp)}`];
     case 'slope': case 'invslope': {
       const deg = Math.round(Math.atan2(p.hp * 3.2 - p.slopeLip, 8 * (p.l - p.slopeTop) - 0.1) * 180 / Math.PI);
@@ -709,7 +769,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(60, -80,
 const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-90, 60, 40); scene.add(fill);
 const MATS = { main: new THREE.MeshStandardMaterial({ roughness: 0.32 }), dark: new THREE.MeshStandardMaterial({ roughness: 0.32 }), skin: new THREE.MeshStandardMaterial({ roughness: 0.4 }) };
 function tintMaterials() {
-  MATS.main.color.set(S.color);
+  MATS.main.color.set(S.type === 'baseplate' ? BP_COLORS[S.bpColor] || BP_COLORS.green : S.color);
   MATS.dark.color.set(S.type === 'minipeople' ? new THREE.Color(S.color).multiplyScalar(0.55) : S.color);
   MATS.skin.color.set(S.type === 'minipeople' ? S.color2 : S.color);
 }
@@ -772,6 +832,7 @@ function rebuild(refit) {
     return r;
   });
   showMeshes(refit);
+  renderRoadMap();
   const [t, s] = partName(S);
   $('#ptitle').innerHTML = `${esc(t)}<small>${esc(s)}</small>`;
   $('#fname').value = fileBase(S) + (S.copies > 1 ? `_x${S.copies}` : '');

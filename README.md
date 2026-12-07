@@ -6,18 +6,19 @@ It's one self-contained HTML file: nothing to install, no server needed (it load
 
 **Live:** https://droogia.github.io/bricksmith/
 
-**Version:** v0.3
+**Version:** v0.4
 
 ## Features
 
 a) System parts
    - a.1) Bricks and plates of any size (width × length in studs, height in plates)
    - a.2) Tiles (smooth top)
-   - a.3) Thin baseplates up to 48×48 studs (thickness 0.4–3.2 mm, square or rounded corners)
-   - a.4) Round 1×1 and 2×2 bricks, plates and tiles
-   - a.5) Slopes and inverted slopes (angle set by flat rows and front edge)
-   - a.6) Brackets with forward-facing side studs (1 to 4 rows)
-   - a.7) Hollow studs option
+   - a.3) Thin baseplates up to 48×48 studs (own size setting, thickness 0.4–3.2 mm, square or rounded corners, green or grey)
+   - a.4) Road baseplates: on 32×32 plates the area is split 7-18-7 studs on both sides into 9 squares; click them on a small map to make them flat (presets: straight, crossroad, T-junction, curve, dead end, all flat; rotate 90°)
+   - a.5) Round 1×1 and 2×2 bricks, plates and tiles
+   - a.6) Slopes and inverted slopes (angle set by flat rows and front edge)
+   - a.7) Brackets with forward-facing side studs (1 to 4 rows)
+   - a.8) Hollow studs option
 
 b) Engineering parts
    - b.1) Engineering bricks 1×N with pin holes between or under the studs
@@ -81,6 +82,7 @@ The tests extract the geometry code from `bricksmith.html` and build every part 
 
 ## Changelog
 
+- **v0.4** (2026-12-07): baseplates get their own size, green/grey colour and flat road areas on 32×32 plates.
 - **v0.3** (2026-12-06): thin baseplates, minipeople caps, minipeople face the camera in the preview.
 - **v0.2** (2026-12-06): round parts, inverted slopes, brackets, engineering pins, minipeople, fit test kits, multi-part 3MF export, print-orientation layout.
 - **v0.1** (2026-12-06): first version: bricks, plates, tiles, slopes, engineering bricks, beams and axles; STL and 3MF export.
