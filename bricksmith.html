@@ -65,6 +65,14 @@ main{position:relative;overflow:hidden}
 .roadmap button[aria-pressed=true]{background:#46474a}
 .roadmap button:hover{filter:brightness(1.12)}
 .roadmap.off{opacity:.4;pointer-events:none}
+.pickgrp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.pickgrp h3{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--mute);margin:2px 0 -2px}
+.pickgrp button{font:inherit;font-size:14px;min-height:38px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;cursor:pointer;padding:4px 6px;line-height:1.15}
+.pickgrp button:hover{border-color:var(--acc)}
+.swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.swatches button{font:inherit;font-size:14px;min-height:44px;border:1px solid rgba(0,0,0,.25);border-radius:8px;cursor:pointer;background:var(--sw);color:var(--swInk);font-weight:500}
+.swatches button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px;font-weight:700}
+.swatches button[aria-pressed=true]::before{content:"✓ "}
 .ver{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
 #fit h3{font-size:15px;margin:16px 0 4px;color:var(--mute)}
 .plist{margin:10px 0 0;padding-left:22px;font-size:14px;color:var(--mute);columns:2}
@@ -91,7 +99,7 @@ main{position:relative;overflow:hidden}
 <div class="app">
 <aside>
   <h1>Brick<b>Smith</b></h1>
-  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.4</span></p>
+  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.5</span></p>
 
   <h2>Part</h2>
   <div class="types" id="types">
@@ -111,7 +119,7 @@ main{position:relative;overflow:hidden}
   </div>
 
   <h2>Quick picks</h2>
-  <div class="chips" id="picks"></div>
+  <div id="picks"></div>
 
   <h2 id="sizeHead">Size <small>1 stud = 8 mm, 1 plate = 3.2 mm</small></h2>
   <div id="params"></div>
@@ -129,7 +137,7 @@ main{position:relative;overflow:hidden}
 
   <h2>Export</h2>
   <div class="row"><label for="copies">Copies<small>of the whole set, arranged on the bed</small></label><div class="num" data-num="copies"></div></div>
-  <div class="row" id="colorRow"><label for="color">Main colour<small>preview only</small></label><input type="color" id="color"></div>
+  <div id="colorRow" style="margin:8px 0 10px"><label style="font-size:15px;display:block;margin-bottom:6px">Colour <small style="color:var(--mute);font-size:13px">preview only</small></label><div class="swatches" id="swatches"></div></div>
   <div class="row" id="bpColorRow"><label>Baseplate colour<small>preview only</small></label><div class="seg" id="bpColor"><button data-c="green">Green</button><button data-c="grey">Grey</button></div></div>
   <div class="row" id="color2Row"><label for="color2">Head &amp; hands colour<small>preview only</small></label><input type="color" id="color2"></div>
   <div class="row" style="grid-template-columns:1fr"><input type="text" id="fname" aria-label="File name" spellcheck="false"></div>
@@ -390,6 +398,16 @@ function buildParts(W, p) {
       const one = stud(0, 0, th), copies = [], flat = bpFlatAt(p);
       for (let i = 0; i < Wn; i++) for (let j = 0; j < Ln; j++) if (!flat(i, j)) copies.push(T(one.translate([PITCH * i + 4, PITCH * j + 4, 0])));
       const plate = T(Manifold.extrude(cs, th));
+      if (p.previewInstances) {   // fast preview: plate + one stud and its positions, no boolean union
+        const pos = [];
+        for (let i = 0; i < Wn; i++) for (let j = 0; j < Ln; j++) if (!flat(i, j)) pos.push([PITCH * i + 4, PITCH * j + 4]);
+        W.setCircularSegments(24);              // lighter stud for the preview only
+        const light = stud(0, 0, th);
+        W.setCircularSegments(Math.max(12, Math.round(f.segments)));
+        add('Baseplate', plate);
+        out[out.length - 1].inst = { m: light.translate([0, 0, 0]), pos };
+        break;
+      }
       add('Baseplate', copies.length ? T(Manifold.union(plate, T(Manifold.compose(copies)))) : plate);
       break;
     }
@@ -607,23 +625,24 @@ const FIT = [
 ];
 const FDM_FIT = { clearance: 0.1, studD: 4.8, tubeOD: 6.45, postD: 3.1, studSocketD: 4.9, holeD: 4.95, cbD: 6.3, pinD: 4.75,
   axleLen: 4.75, axleArm: 1.75, axleHoleAdj: 0.15, gripD: 3.3, jointClear: 0.2, chamfer: 0.3 };
+const PICK_GROUPS = [['Bricks & plates', 6], ['Shapes', 6], ['Baseplates & engineering', 6]];
 const PICKS = [
   ['1×2 brick', { type: 'brick', w: 1, l: 2, hp: 3 }], ['2×2 brick', { type: 'brick', w: 2, l: 2, hp: 3 }],
   ['2×4 brick', { type: 'brick', w: 2, l: 4, hp: 3 }], ['1×4 plate', { type: 'brick', w: 1, l: 4, hp: 1 }],
   ['2×4 plate', { type: 'brick', w: 2, l: 4, hp: 1 }], ['2×2 tile', { type: 'tile', w: 2, l: 2, hp: 1 }],
-  ['Baseplate 16×16', { type: 'baseplate', bpW: 16, bpL: 16 }], ['Baseplate 32×32', { type: 'baseplate', bpW: 32, bpL: 32 }],
-  ['Road plate 32×32', { type: 'baseplate', bpW: 32, bpL: 32, bpFlat: [0, 0, 0, 1, 1, 1, 0, 0, 0].map(Boolean) }],
   ['Round 1×1', { type: 'round', roundSize: 1, hp: 3, roundSmooth: false }], ['Round plate 2×2', { type: 'round', roundSize: 2, hp: 1, roundSmooth: false }],
-  ['Slope 45° 2×2', { type: 'slope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }], ['Inverted 45° 2×2', { type: 'invslope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }],
-  ['Bracket 1×2', { type: 'bracket', w: 2, bracketRows: 1 }], ['Eng. brick 1×4', { type: 'ebrick', l: 4, techHoles: 'between' }],
+  ['Bracket 1×2', { type: 'bracket', w: 2, bracketRows: 1 }],
+  ['Slope 45° 2×2', { type: 'slope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }], ['Slope 33° 2×3', { type: 'slope', w: 2, l: 3, hp: 3, slopeTop: 1, slopeLip: 1.6 }],
+  ['Inverted 45° 2×2', { type: 'invslope', w: 2, l: 2, hp: 3, slopeTop: 1, slopeLip: 1.6 }],
+  ['Baseplate 16×16', { type: 'baseplate', bpW: 16, bpL: 16 }], ['Baseplate 32×32', { type: 'baseplate', bpW: 32, bpL: 32 }],
+  ['Eng. brick 1×4', { type: 'ebrick', l: 4, techHoles: 'between' }],
   ['Beam 5', { type: 'ebeam', beamLen: 5 }], ['Axle 4', { type: 'eaxle', axleLenStuds: 4 }], ['Pin', { type: 'epin', pinKind: 'friction' }],
-  ['Minipeople', { type: 'minipeople', mpPart: 'all' }],
 ];
 const DEFAULTS = { type: 'brick', w: 2, l: 4, hp: 3, slopeTop: 1, slopeLip: 1.6, techHoles: 'between', beamLen: 5, axleLenStuds: 4,
   roundSize: 1, roundSmooth: false, bracketRows: 1, pinKind: 'friction',
   mpTorso: 'standard', mpLegs: 'standard', mpHead: 'round', mpHeadTop: 'stud', mpCap: 'none', mpPart: 'all', bpThick: 1.0, bpRadius: 4, bpW: 32, bpL: 32, bpColor: 'green', bpFlat: Array(9).fill(false),
   ftWhat: 'tube', ftStart: 0, ftStep: 0.05, ftCount: 5,
-  hollowStuds: false, beamThin: false, beamAxleEnds: false, copies: 1, color: '#c8191c', color2: '#e8c39e', edges: true, mode: 'assembled',
+  hollowStuds: false, beamThin: false, beamAxleEnds: false, copies: 1, color: '#f5c518', color2: '#e8c39e', edges: true, mode: 'assembled',
   fit: { ...DEFAULT_FIT } };
 let S;
 try { S = JSON.parse(localStorage.getItem('bricksmith') || 'null'); } catch (e) { S = null; }
@@ -632,6 +651,7 @@ S.fit = Object.assign({ ...DEFAULT_FIT }, S.fit || {});
 if (!document.querySelector(`#types [data-t="${S.type}"]`)) S.type = 'brick';
 if (!Array.isArray(S.bpFlat) || S.bpFlat.length !== 9) S.bpFlat = Array(9).fill(false);
 if (!['green', 'grey'].includes(S.bpColor)) S.bpColor = 'green';
+if (!['#f2f2ee', '#f5c518', '#f2771f', '#6cbf3a', '#1f6e3c', '#a0a3a5', '#4ea3e0', '#14489e', '#1d1d1f'].includes(S.color)) S.color = '#f5c518';
 const save = () => { try { localStorage.setItem('bricksmith', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- UI builders ----------
@@ -682,6 +702,9 @@ function buildParams() {
     renderRoadMap();
   }
 }
+const PALETTE = [['White', '#f2f2ee', '#222'], ['Yellow', '#f5c518', '#222'], ['Orange', '#f2771f', '#222'],
+  ['Light green', '#6cbf3a', '#222'], ['Dark green', '#1f6e3c', '#fff'], ['Grey', '#a0a3a5', '#222'],
+  ['Light blue', '#4ea3e0', '#222'], ['Dark blue', '#14489e', '#fff'], ['Black', '#1d1d1f', '#fff']];
 const BP_COLORS = { green: '#3f9b3f', grey: '#9fa19e' };
 const ROAD_PRESETS = [['No roads', [0, 0, 0, 0, 0, 0, 0, 0, 0]], ['Straight', [0, 0, 0, 1, 1, 1, 0, 0, 0]], ['Crossroad', [0, 1, 0, 1, 1, 1, 0, 1, 0]],
   ['T-junction', [0, 0, 0, 1, 1, 1, 0, 1, 0]], ['Curve', [0, 0, 0, 0, 1, 1, 0, 1, 0]], ['Dead end', [0, 0, 0, 0, 1, 1, 0, 0, 0]], ['All flat', [1, 1, 1, 1, 1, 1, 1, 1, 1]]];
@@ -711,14 +734,18 @@ $('#types').onclick = e => { const b = e.target.closest('button'); if (!b) retur
   if (S.type === 'brick' && prev === 'tile' && S.hp === 1) S.hp = 3;
   if (S.type === 'slope' || S.type === 'invslope') { if (S.hp < 2) S.hp = 3; if (S.l < 2) S.l = 2; S.slopeTop = Math.min(S.slopeTop, S.l - 1); }
   buildParams(); changed(true); };
-$('#picks').innerHTML = PICKS.map(([n], i) => `<button data-i="${i}">${esc(n)}</button>`).join('');
+{ let i0 = 0;
+  $('#picks').innerHTML = PICK_GROUPS.map(([g, n]) => { const h = `<div class="pickgrp"><h3>${esc(g)}</h3>${PICKS.slice(i0, i0 + n).map(([t], i) => `<button data-i="${i0 + i}">${esc(t)}</button>`).join('')}</div>`; i0 += n; return h; }).join(''); }
 $('#picks').onclick = e => { const b = e.target.closest('button'); if (!b) return;
   Object.assign(S, PICKS[b.dataset.i][1]); buildParams(); changed(true); };
 $('#fitExact').onclick = () => { S.fit = { ...DEFAULT_FIT }; buildFit(); changed(); };
 $('#fitFdm').onclick = () => { S.fit = { ...DEFAULT_FIT, ...FDM_FIT }; buildFit(); changed(); };
 numBox($('[data-num=copies]'), () => S.copies, v => { S.copies = v; }, 1, 1, 100, 'copies');
-$('#color').value = S.color; $('#color2').value = S.color2;
-$('#color').oninput = e => { S.color = e.target.value; tintMaterials(); save(); };
+$('#color2').value = S.color2;
+$('#swatches').innerHTML = PALETTE.map(([n, c, ink]) => `<button data-c="${c}" style="--sw:${c};--swInk:${ink}">${n}</button>`).join('');
+$('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.color = b.dataset.c; renderSwatches(); tintMaterials(); save(); };
+function renderSwatches() { document.querySelectorAll('#swatches button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.color)); }
+renderSwatches();
 $('#color2').oninput = e => { S.color2 = e.target.value; tintMaterials(); save(); };
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.mode = b.dataset.m; save(); showMeshes(true); });
 
@@ -801,7 +828,7 @@ function grab(m, normalize) {
   for (let i = 0, j = 0; i < vp.length; i += np, j += 3) { verts[j] = vp[i] - o[0]; verts[j + 1] = vp[i + 1] - o[1]; verts[j + 2] = vp[i + 2] - o[2]; }
   return { verts, tris: new Uint32Array(mm.triVerts), size: [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]] };
 }
-function layout() { // shelf packing of copies x parts; returns [{k, x, y}]
+function layout(parts = window.__curParts) { // shelf packing of copies x parts; returns [{k, x, y}]
   const items = [];
   for (let c = 0; c < S.copies; c++) parts.forEach((p, k) => items.push(k));
   const maxW = Math.max(110, ...parts.map(p => p.P.size[0])), gap = 4, out = [];
@@ -820,17 +847,11 @@ function rebuild(refit) {
   if (!W) return;
   const t0 = performance.now();
   let res;
-  try { res = buildParts(W, S); }
+  try { res = buildParts(W, { ...S, previewInstances: S.type === 'baseplate' }); }
   catch (e) { setStatus('Could not build this part: ' + e.message, true); console.error(e); return; }
-  let ok = true;
-  parts = res.map(o => {
-    if (o.m.status() !== 'NoError' || o.m.isEmpty()) ok = false;
-    const mp = o.rot ? o.m.rotate(o.rot) : o.m;
-    const r = { name: o.name, tint: o.tint, A: grab(o.m, false), P: grab(mp, true), volume: o.m.volume() };
-    if (mp !== o.m) mp.delete();
-    o.m.delete();
-    return r;
-  });
+  const conv = toParts(res);
+  parts = window.__curParts = conv.parts; exportCache = parts.some(p => p.inst) ? null : parts;
+  const ok = conv.ok;
   showMeshes(refit);
   renderRoadMap();
   const [t, s] = partName(S);
@@ -839,7 +860,7 @@ function rebuild(refit) {
   $('#plist').innerHTML = parts.length > 1 ? parts.map(p => `<li>${esc(p.name)}</li>`).join('') : '';
   const cm3 = parts.reduce((a, p) => a + p.volume, 0) / 1000 * S.copies;
   const sz = parts.length === 1 ? parts[0].P.size : null;
-  const tris = parts.reduce((a, p) => a + p.P.tris.length / 3, 0);
+  const tris = parts.reduce((a, p) => a + p.P.tris.length / 3 + (p.instTris || 0), 0) * S.copies;
   $('#stats').innerHTML = [
     sz ? ['Size', sz.map(v => v.toFixed(2)).join(' × ') + ' mm'] : ['Parts', parts.length * S.copies],
     ['Triangles', tris],
@@ -848,8 +869,37 @@ function rebuild(refit) {
   ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
   setStatus(ok ? `Watertight solid${parts.length > 1 ? 's' : ''} · built in ${Math.round(performance.now() - t0)} ms` : 'Geometry warning: a part is not a valid solid', !ok);
 }
+// manifold results -> plain meshes (assembled frame A, print frame P normalised to min = 0)
+function toParts(res) {
+  let ok = true;
+  const list = res.map(o => {
+    if (o.m.status() !== 'NoError' || o.m.isEmpty()) ok = false;
+    const mp = o.rot ? o.m.rotate(o.rot) : o.m;
+    const min = mp.boundingBox().min;
+    const r = { name: o.name, tint: o.tint, A: grab(o.m, false), P: grab(mp, true), volume: o.m.volume() };
+    if (o.inst) {   // instanced studs (baseplate preview): one stud mesh + positions in the P frame
+      const sm = grab(o.inst.m, false);
+      if (o.inst.pos.length) r.P.size[2] = Math.max(r.P.size[2], o.inst.m.boundingBox().max[2] - min[2]);
+      r.inst = { mesh: sm, pos: o.inst.pos.map(([x, y]) => [x - min[0], y - min[1]]) };
+      r.volume += o.inst.m.volume() * o.inst.pos.length;
+      r.instTris = sm.tris.length / 3 * o.inst.pos.length;
+      o.inst.m.delete();
+    }
+    if (mp !== o.m) mp.delete();
+    o.m.delete();
+    return r;
+  });
+  return { parts: list, ok };
+}
+// full solids for export (the preview of baseplates uses instanced studs)
+let exportCache = null;
+function exportParts() {
+  if (!exportCache) exportCache = toParts(buildParts(W, S)).parts;
+  return exportCache;
+}
+const BIG = 150000;   // triangles: above this no edge lines in the preview
 function showMeshes(refit) {
-  for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); }
+  for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
   const assembled = S.type === 'minipeople' && S.mode !== 'print';
   document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.m === 'print') !== assembled));
   const place = assembled ? parts.map((p, k) => ({ k, x: 0, y: 0 })) : layout();
@@ -858,11 +908,26 @@ function showMeshes(refit) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(d.verts, 3));
     g.setIndex(new THREE.BufferAttribute(d.tris, 1));
-    const mesh = new THREE.Mesh(toCreasedNormals(g, Math.PI / 7), MATS[parts[k].tint] || MATS.main);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), edgeMat); edges.visible = S.edges;
+    const mat = MATS[parts[k].tint] || MATS.main;
+    const mesh = new THREE.Mesh(toCreasedNormals(g, Math.PI / 7), mat);
+    mesh.position.set(x, y, 0); group.add(mesh);
+    if (d.tris.length / 3 < BIG) {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), edgeMat); edges.visible = S.edges;
+      edges.position.set(x, y, 0); group.add(edges);
+    }
     g.dispose();
-    mesh.position.set(x, y, 0); edges.position.set(x, y, 0);
-    group.add(mesh, edges);
+    const inst = parts[k].inst;
+    if (inst && inst.pos.length) {
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.BufferAttribute(inst.mesh.verts, 3));
+      sg.setIndex(new THREE.BufferAttribute(inst.mesh.tris, 1));
+      const im = new THREE.InstancedMesh(toCreasedNormals(sg, Math.PI / 7), mat, inst.pos.length);
+      sg.dispose();
+      const M = new THREE.Matrix4();
+      inst.pos.forEach(([px, py], n) => im.setMatrixAt(n, M.makeTranslation(x + px, y + py, 0)));
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere();
+      group.add(im);
+    }
   }
   // centre the group on the origin, bottom at z = 0
   group.position.set(0, 0, 0); group.updateMatrixWorld(true);
@@ -880,8 +945,8 @@ function showMeshes(refit) {
 }
 
 // ---------- export ----------
-function makeSTL() {
-  const place = layout(), nt = place.reduce((a, q) => a + parts[q.k].P.tris.length / 3, 0);
+function makeSTL(parts = exportParts()) {
+  const place = layout(parts), nt = place.reduce((a, q) => a + parts[q.k].P.tris.length / 3, 0);
   const buf = new ArrayBuffer(84 + 50 * nt), dv = new DataView(buf);
   const head = 'BrickSmith ' + fileBase(S); for (let i = 0; i < Math.min(80, head.length); i++) dv.setUint8(i, head.charCodeAt(i) & 127);
   dv.setUint32(80, nt, true);
@@ -899,14 +964,14 @@ function makeSTL() {
   }
   return new Blob([buf], { type: 'model/stl' });
 }
-function make3MF() {
+function make3MF(parts = exportParts()) {
   const objs = parts.map((p, k) => {
     const { verts: v, tris: t } = p.P, vx = [], tr = [];
     for (let i = 0; i < v.length; i += 3) vx.push(`<vertex x="${+v[i].toFixed(5)}" y="${+v[i + 1].toFixed(5)}" z="${+v[i + 2].toFixed(5)}"/>`);
     for (let i = 0; i < t.length; i += 3) tr.push(`<triangle v1="${t[i]}" v2="${t[i + 1]}" v3="${t[i + 2]}"/>`);
     return `<object id="${k + 1}" name="${esc(p.name)}" type="model"><mesh><vertices>${vx.join('')}</vertices><triangles>${tr.join('')}</triangles></mesh></object>`;
   });
-  const items = layout().map(({ k, x, y }) => `<item objectid="${k + 1}" transform="1 0 0 0 1 0 0 0 1 ${(x + 20).toFixed(3)} ${(y + 20).toFixed(3)} 0" printable="1"/>`).join('');
+  const items = layout(parts).map(({ k, x, y }) => `<item objectid="${k + 1}" transform="1 0 0 0 1 0 0 0 1 ${(x + 20).toFixed(3)} ${(y + 20).toFixed(3)} 0" printable="1"/>`).join('');
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
 <metadata name="Title">${esc(partName(S)[0])}</metadata><metadata name="Application">BrickSmith</metadata>
@@ -942,8 +1007,14 @@ function download(blob, ext) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   setStatus(`Saved ${base + ext} (${(blob.size / 1024).toFixed(0)} KB)`);
 }
-$('#dlStl').onclick = () => parts.length && download(makeSTL(), '.stl');
-$('#dl3mf').onclick = () => parts.length && download(make3MF(), '.3mf');
+function exportClick(make, ext) {
+  if (!parts.length) return;
+  if (exportCache) { download(make(), ext); return; }
+  setStatus('Preparing the full solid for export…');
+  setTimeout(() => { try { download(make(), ext); } catch (e) { setStatus('Export failed: ' + e.message, true); } }, 40);
+}
+$('#dlStl').onclick = () => exportClick(makeSTL, '.stl');
+$('#dl3mf').onclick = () => exportClick(make3MF, '.3mf');
 window.__bs = { makeSTL, make3MF, S, get parts() { return parts; }, rebuild };
 
 // ---------- start ----------

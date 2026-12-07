@@ -6,7 +6,7 @@ It's one self-contained HTML file: nothing to install, no server needed (it load
 
 **Live:** https://droogia.github.io/bricksmith/
 
-**Version:** v0.4
+**Version:** v0.5
 
 ## Features
 
@@ -14,7 +14,7 @@ a) System parts
    - a.1) Bricks and plates of any size (width × length in studs, height in plates)
    - a.2) Tiles (smooth top)
    - a.3) Thin baseplates up to 48×48 studs (own size setting, thickness 0.4–3.2 mm, square or rounded corners, green or grey)
-   - a.4) Road baseplates: on 32×32 plates the area is split 7-18-7 studs on both sides into 9 squares; click them on a small map to make them flat (presets: straight, crossroad, T-junction, curve, dead end, all flat; rotate 90°)
+   - a.4) Road baseplates: on 32×32 plates the area is split 7-18-7 studs on both sides into 9 squares; click them on a small map to make them flat (presets: no roads, straight, crossroad, T-junction, curve, dead end, all flat; rotate 90°)
    - a.5) Round 1×1 and 2×2 bricks, plates and tiles
    - a.6) Slopes and inverted slopes (angle set by flat rows and front edge)
    - a.7) Brackets with forward-facing side studs (1 to 4 rows)
@@ -47,14 +47,18 @@ f) Export
    - f.3) Any number of copies of the whole set
    - f.4) All solids are closed and manifold (built with manifold-3d CSG)
 
-g) Settings are remembered in the browser between sessions
+g) Preview
+   - g.1) Colour chosen from 9 swatches: white, yellow, orange, light / dark green, grey, light / dark blue, black (baseplates: green or grey)
+   - g.2) Baseplate studs are drawn as GPU instances, so even 48×48 plates update instantly; the full solid is built only when you download
+
+h) Settings are remembered in the browser between sessions
 
 ## Usage
 
 Open `bricksmith.html` in a browser (or use the Live link). `index.html` only redirects to `bricksmith.html` for GitHub Pages.
 
 1. Choose a part type, or one of the **Quick picks**.
-2. Set the size or figure options; the preview updates as you type (arrow keys step the numbers).
+2. Set the size or figure options (quick picks never change the road map of a baseplate); the preview updates as you type (arrow keys step the numbers).
 3. Optional: open **Fit & tolerances** and adjust for your printer.
 4. Set **Copies** and the file name, then press **Download STL** or **Download 3MF**.
 
@@ -82,6 +86,7 @@ The tests extract the geometry code from `bricksmith.html` and build every part 
 
 ## Changelog
 
+- **v0.5** (2026-12-07): fast baseplate preview (instanced studs, full solid built on export), tidy grouped quick picks, 9-colour swatch palette.
 - **v0.4** (2026-12-07): baseplates get their own size, green/grey colour and flat road areas on 32×32 plates.
 - **v0.3** (2026-12-06): thin baseplates, minipeople caps, minipeople face the camera in the preview.
 - **v0.2** (2026-12-06): round parts, inverted slopes, brackets, engineering pins, minipeople, fit test kits, multi-part 3MF export, print-orientation layout.
