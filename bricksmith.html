@@ -99,7 +99,7 @@ main{position:relative;overflow:hidden}
 <div class="app">
 <aside>
   <h1>Brick<b>Smith</b></h1>
-  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.5</span></p>
+  <p class="sub">Printable building bricks that fit the popular commercially available systems. Export STL or 3MF. <span class="ver">v0.6</span></p>
 
   <h2>Part</h2>
   <div class="types" id="types">
@@ -651,7 +651,7 @@ S.fit = Object.assign({ ...DEFAULT_FIT }, S.fit || {});
 if (!document.querySelector(`#types [data-t="${S.type}"]`)) S.type = 'brick';
 if (!Array.isArray(S.bpFlat) || S.bpFlat.length !== 9) S.bpFlat = Array(9).fill(false);
 if (!['green', 'grey'].includes(S.bpColor)) S.bpColor = 'green';
-if (!['#f2f2ee', '#f5c518', '#f2771f', '#6cbf3a', '#1f6e3c', '#a0a3a5', '#4ea3e0', '#14489e', '#1d1d1f'].includes(S.color)) S.color = '#f5c518';
+if (!['#f2f2ee', '#f5c518', '#f2771f', '#c8191c', '#3f9b3f', '#a0a3a5', '#4ea3e0', '#14489e', '#1d1d1f'].includes(S.color)) S.color = '#f5c518';
 const save = () => { try { localStorage.setItem('bricksmith', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- UI builders ----------
@@ -703,7 +703,7 @@ function buildParams() {
   }
 }
 const PALETTE = [['White', '#f2f2ee', '#222'], ['Yellow', '#f5c518', '#222'], ['Orange', '#f2771f', '#222'],
-  ['Light green', '#6cbf3a', '#222'], ['Dark green', '#1f6e3c', '#fff'], ['Grey', '#a0a3a5', '#222'],
+  ['Red', '#c8191c', '#fff'], ['Green', '#3f9b3f', '#fff'], ['Grey', '#a0a3a5', '#222'],
   ['Light blue', '#4ea3e0', '#222'], ['Dark blue', '#14489e', '#fff'], ['Black', '#1d1d1f', '#fff']];
 const BP_COLORS = { green: '#3f9b3f', grey: '#9fa19e' };
 const ROAD_PRESETS = [['No roads', [0, 0, 0, 0, 0, 0, 0, 0, 0]], ['Straight', [0, 0, 0, 1, 1, 1, 0, 0, 0]], ['Crossroad', [0, 1, 0, 1, 1, 1, 0, 1, 0]],

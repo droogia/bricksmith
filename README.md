@@ -6,7 +6,7 @@ It's one self-contained HTML file: nothing to install, no server needed (it load
 
 **Live:** https://droogia.github.io/bricksmith/
 
-**Version:** v0.5
+**Version:** v0.6
 
 ## Features
 
@@ -48,7 +48,7 @@ f) Export
    - f.4) All solids are closed and manifold (built with manifold-3d CSG)
 
 g) Preview
-   - g.1) Colour chosen from 9 swatches: white, yellow, orange, light / dark green, grey, light / dark blue, black (baseplates: green or grey)
+   - g.1) Colour chosen from 9 swatches: white, yellow, orange, red, green (same as the green baseplates), grey, light / dark blue, black (baseplates: green or grey)
    - g.2) Baseplate studs are drawn as GPU instances, so even 48×48 plates update instantly; the full solid is built only when you download
 
 h) Settings are remembered in the browser between sessions
@@ -86,6 +86,7 @@ The tests extract the geometry code from `bricksmith.html` and build every part 
 
 ## Changelog
 
+- **v0.6** (2026-12-07): palette: red and green (baseplate green) replace light and dark green.
 - **v0.5** (2026-12-07): fast baseplate preview (instanced studs, full solid built on export), tidy grouped quick picks, 9-colour swatch palette.
 - **v0.4** (2026-12-07): baseplates get their own size, green/grey colour and flat road areas on 32×32 plates.
 - **v0.3** (2026-12-06): thin baseplates, minipeople caps, minipeople face the camera in the preview.
